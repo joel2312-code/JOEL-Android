@@ -5,7 +5,7 @@ to JOEL over your home Wi-Fi and gives you:
 
 - **The arc reactor.** It's the same reactor as in the HUD, in your theme colour, and it reacts to JOEL's state:
   standing by, listening, thinking and speaking. Focus mode dims it to a slow pulse, just like on the PC.
-- **Voice on the phone.** Tap the reactor (or TALK) and speak. The phone hears you, sends it to JOEL, and reads the
+- **Voice on the phone.** Tap the reactor (or TALK) and speak. The phone hears you, sends it to JOEL, and reads every
   reply aloud in JOEL's own British male voice (made by JOEL on the PC; if that isn't available, the phone's
   built-in British male voice is used). The voice ring around the core follows your voice while you talk. Hold the reactor, or tap
   PC LISTENS, to make JOEL listen through the PC's microphone instead.
