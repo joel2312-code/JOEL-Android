@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -15,16 +17,24 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Everything the page (assets/index.html) can ask the phone to do. It is exposed to the page as `JoelNative`.
@@ -32,7 +42,10 @@ import java.util.concurrent.Executors
  * - request(): talks to companion.py on the PC (the same /api/state, /api/command and /api/action the phone
  *   web page uses), always adding the pairing key. Only the PC address saved when pairing is ever contacted.
  * - scan() / pair() / forget(): pairing with the QR code from JOEL's HUD (Show QR).
- * - listen() / speak(): the phone's own speech recognition and voice, so you can talk to JOEL from the phone.
+ * - listen(): the phone's speech recognition, so you can talk to JOEL from the phone.
+ * - speak(): reads replies in JOEL's own voice, made by JOEL on the PC (/api/voice, the same British male neural
+ *   voice he uses there). If the PC can't make it, the phone's built-in British male voice is used instead.
+ * - rediscover(): finds JOEL again on the home network when the PC's address has changed.
  *
  * Results go back to the page by calling functions on `window.JOEL`.
  */
@@ -50,6 +63,9 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     private var ttsReady = false
     private var pendingSpeech: String? = null
     private var utterance = 0
+    private val voiceQueue = Executors.newSingleThreadExecutor()   // replies are spoken one after another
+    private val speechGeneration = AtomicInteger()                  // bumped by stopSpeaking() to drop queued replies
+    @Volatile private var player: MediaPlayer? = null
 
     /** Run JavaScript in the page (from any thread). */
     fun js(code: String) {
@@ -166,6 +182,93 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         }
     }
 
+    /** POST to JOEL on the PC; returns (status, content type, body bytes). Status 0 = no connection. */
+    private fun postBytes(path: String, json: String, timeoutMs: Int): Triple<Int, String, ByteArray> {
+        val base = prefs.getString("base", "") ?: ""
+        val code = prefs.getString("code", "") ?: ""
+        if (base.isEmpty()) return Triple(0, "", ByteArray(0))
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = URL(base + path + "?code=" + URLEncoder.encode(code, "UTF-8")).openConnection() as HttpURLConnection
+            conn.connectTimeout = 3000
+            conn.readTimeout = timeoutMs
+            conn.useCaches = false
+            conn.instanceFollowRedirects = false
+            conn.requestMethod = "POST"
+            val bytes = json.toByteArray(Charsets.UTF_8)
+            conn.doOutput = true
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.outputStream.use { it.write(bytes) }
+            val status = conn.responseCode
+            val body = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
+            Triple(status, conn.contentType ?: "", body)
+        } catch (e: Exception) {
+            Triple(0, "", ByteArray(0))
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    /** JOEL's PC moved to a new address (routers hand those out): look for it on this Wi-Fi network. First only
+     *  JOEL's public icon is asked for, so the key is only sent to computers that really run JOEL. Answers with
+     *  JOEL._found(id, newAddressOrEmpty). */
+    @JavascriptInterface
+    fun rediscover(id: Int) {
+        pool.execute {
+            val found = try { findJoel() } catch (e: Exception) { null }
+            if (found != null) prefs.edit().putString("base", found).apply()
+            js("window.JOEL && JOEL._found($id,${JSONObject.quote(found ?: "")})")
+        }
+    }
+
+    private fun findJoel(): String? {
+        val saved = Uri.parse(prefs.getString("base", "") ?: "")
+        val code = prefs.getString("code", "") ?: ""
+        if (code.isEmpty() || saved.scheme != "http") return null
+        val port = if (saved.port > 0) saved.port else 8765
+        val mine = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }
+            .firstOrNull { it is Inet4Address && it.isSiteLocalAddress } as? Inet4Address ?: return null
+        val b = mine.address
+        val prefix = "${b[0].toInt() and 255}.${b[1].toInt() and 255}.${b[2].toInt() and 255}."
+        val self = b[3].toInt() and 255
+        val scan = Executors.newFixedThreadPool(32)
+        val hits = java.util.Collections.synchronizedList(mutableListOf<String>())
+        for (n in 1..254) {
+            if (n == self) continue
+            scan.execute {
+                var c: HttpURLConnection? = null
+                try {
+                    c = URL("http://$prefix$n:$port/icon.png").openConnection() as HttpURLConnection
+                    c.connectTimeout = 600
+                    c.readTimeout = 1200
+                    c.instanceFollowRedirects = false
+                    if (c.responseCode == 200 && (c.contentType ?: "").startsWith("image/png")) hits.add("$prefix$n")
+                } catch (e: Exception) {
+                } finally {
+                    c?.disconnect()
+                }
+            }
+        }
+        scan.shutdown()
+        scan.awaitTermination(20, TimeUnit.SECONDS)
+        for (host in hits.toList()) {
+            var c: HttpURLConnection? = null
+            try {
+                c = URL("http://$host:$port/api/state?code=" + URLEncoder.encode(code, "UTF-8")).openConnection() as HttpURLConnection
+                c.connectTimeout = 2000
+                c.readTimeout = 4000
+                if (c.responseCode == 200) return "http://$host:$port"
+            } catch (e: Exception) {
+            } finally {
+                c?.disconnect()
+            }
+        }
+        return null
+    }
+
     // ------------------------------------------------------------------ the phone's microphone
 
     @JavascriptInterface
@@ -223,10 +326,61 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         else call("_listen", "error", "JOEL needs microphone permission to hear you. You can allow it in the phone's Settings › Apps › JOEL.")
     }
 
-    // ------------------------------------------------------------------ the phone's voice
+    // ------------------------------------------------------------------ JOEL's voice
 
+    /** Read a reply aloud: in JOEL's own voice from the PC, or the phone's British male voice if that fails. */
     @JavascriptInterface
-    fun speak(text: String) = main.post {
+    fun speak(text: String) {
+        if (text.isBlank()) return
+        val generation = speechGeneration.get()
+        voiceQueue.execute {
+            if (generation != speechGeneration.get()) return@execute
+            js("window.JOEL && JOEL._speaking(true)")
+            val (status, type, audio) = postBytes("/api/voice", JSONObject().put("text", text).toString(), 30000)
+            if (generation != speechGeneration.get()) return@execute
+            val played = status == 200 && type.startsWith("audio/") && audio.isNotEmpty() && playMp3(audio, generation)
+            if (!played && generation == speechGeneration.get()) speakOnPhone(text)
+            else if (voiceQueueIsIdle(generation)) js("window.JOEL && JOEL._speaking(false)")
+        }
+    }
+
+    private fun voiceQueueIsIdle(generation: Int) = generation == speechGeneration.get()
+
+    /** Play MP3 bytes and wait until they finish (or stopSpeaking). Returns false if they couldn't be played. */
+    private fun playMp3(audio: ByteArray, generation: Int): Boolean {
+        val file = File(activity.cacheDir, "joel-voice.mp3")
+        return try {
+            file.writeBytes(audio)
+            val done = CountDownLatch(1)
+            val ok = booleanArrayOf(true)
+            main.post {
+                try {
+                    val p = MediaPlayer()
+                    p.setAudioAttributes(AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    p.setDataSource(file.path)
+                    p.setOnCompletionListener { it.release(); if (player === it) player = null; done.countDown() }
+                    p.setOnErrorListener { mp, _, _ -> ok[0] = false; mp.release(); if (player === mp) player = null; done.countDown(); true }
+                    p.prepare()
+                    player = p
+                    p.start()
+                } catch (e: Exception) {
+                    ok[0] = false
+                    done.countDown()
+                }
+            }
+            while (!done.await(200, TimeUnit.MILLISECONDS)) {
+                if (generation != speechGeneration.get()) return true   // stopped: don't fall back
+            }
+            ok[0]
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Fallback: the phone's own text-to-speech, set to a British male voice where the phone has one. */
+    private fun speakOnPhone(text: String) = main.post {
         val t = tts
         when {
             t == null -> {
@@ -234,6 +388,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
                 tts = TextToSpeech(activity) { status ->
                     ttsReady = status == TextToSpeech.SUCCESS
                     if (ttsReady) {
+                        tts?.let { chooseBritishMaleVoice(it) }
                         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                             override fun onStart(id: String?) = js("window.JOEL && JOEL._speaking(true)")
                             override fun onDone(id: String?) { if (tts?.isSpeaking != true) js("window.JOEL && JOEL._speaking(false)") }
@@ -241,6 +396,8 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
                             override fun onError(id: String?) = js("window.JOEL && JOEL._speaking(false)")
                         })
                         pendingSpeech?.let { say(it) }
+                    } else {
+                        js("window.JOEL && JOEL._speaking(false)")
                     }
                     pendingSpeech = null
                 }
@@ -250,6 +407,18 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         }
     }
 
+    private fun chooseBritishMaleVoice(t: TextToSpeech) {
+        val british = try { t.voices } catch (e: Exception) { null }.orEmpty()
+            .filter { it.locale.language == "en" && it.locale.country == "GB" }
+        // Google's British male voices; other engines often put "male" in the name.
+        val known = listOf("-x-rjs-", "-x-gbd-", "-x-gbb-")
+        fun prefer(list: List<Voice>) = list.sortedBy { if (it.isNetworkConnectionRequired) 1 else 0 }
+        val pick = known.firstNotNullOfOrNull { id -> prefer(british.filter { it.name.contains(id) }).firstOrNull() }
+            ?: prefer(british.filter { it.name.lowercase().let { n -> "male" in n && "female" !in n } }).firstOrNull()
+        if (pick != null) t.voice = pick else t.language = Locale.UK
+        t.setPitch(if (pick != null) 0.95f else 0.85f)   // a little deeper when we couldn't find a male voice
+    }
+
     private fun say(text: String) {
         if (text.isBlank()) return
         tts?.speak(text.take(TextToSpeech.getMaxSpeechInputLength() - 1), TextToSpeech.QUEUE_ADD, null, "joel${utterance++}")
@@ -257,6 +426,9 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
 
     @JavascriptInterface
     fun stopSpeaking() = main.post {
+        speechGeneration.incrementAndGet()
+        player?.let { try { it.stop() } catch (e: Exception) {}; it.release() }
+        player = null
         tts?.stop()
         js("window.JOEL && JOEL._speaking(false)")
     }
@@ -265,7 +437,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
 
     fun onPause() {
         recognizer?.cancel()
-        tts?.stop()
+        stopSpeaking()
     }
 
     fun shutdown() {
@@ -273,6 +445,9 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         recognizer = null
         tts?.shutdown()
         tts = null
+        player?.release()
+        player = null
         pool.shutdownNow()
+        voiceQueue.shutdownNow()
     }
 }

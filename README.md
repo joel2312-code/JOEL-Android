@@ -5,8 +5,9 @@ to JOEL over your home Wi-Fi and gives you:
 
 - **The arc reactor.** It's the same reactor as in the HUD, in your theme colour, and it reacts to JOEL's state:
   standing by, listening, thinking and speaking. Focus mode dims it to a slow pulse, just like on the PC.
-- **Voice on the phone.** Tap the reactor (or TALK) and speak. The phone hears you, sends it to JOEL, and can read
-  the reply aloud. The voice ring around the core follows your voice while you talk. Hold the reactor, or tap
+- **Voice on the phone.** Tap the reactor (or TALK) and speak. The phone hears you, sends it to JOEL, and reads the
+  reply aloud in JOEL's own British male voice (made by JOEL on the PC; if that isn't available, the phone's
+  built-in British male voice is used). The voice ring around the core follows your voice while you talk. Hold the reactor, or tap
   PC LISTENS, to make JOEL listen through the PC's microphone instead.
 - **Chat:** the whole conversation, typed or spoken, with quick buttons.
 - **Today:** weather, focus mode (25, 50 or 90 minutes), reminders and timers with live countdowns.
@@ -29,9 +30,10 @@ QR code.
 4. Open JOEL on the phone, tap **Scan QR code** and point it at the screen. If the phone has no Google Play
    services, copy the link under the QR code and paste it instead.
 
-The phone has to be on the same Wi-Fi as the PC. Phone access on the PC switches itself off after an hour with no
-phone using it (`COMPANION_IDLE_MINUTES` in config.py). If the app says it can't reach JOEL, click **Show QR**
-again. You only need to scan again when the app tells you the key changed. That happens every 30 days, or when you
+The phone has to be on the same Wi-Fi as the PC. After you've paired once, JOEL turns phone access on by itself
+whenever he starts on that network, so the app just connects (`COMPANION_AUTOSTART` in JOEL's config.py). If the
+PC gets a new address on your Wi-Fi, the app finds it again by itself. On a different network, click **Show QR**.
+You only need to scan again when the app tells you the key changed. That happens every 30 days, or when you
 show the QR code on a different network.
 
 ## Build it yourself
