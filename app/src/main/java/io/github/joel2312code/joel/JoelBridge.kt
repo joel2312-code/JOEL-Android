@@ -156,9 +156,10 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
             var text = ""
             var conn: HttpURLConnection? = null
             try {
-                conn = URL(base + path + "?code=" + URLEncoder.encode(code, "UTF-8")).openConnection() as HttpURLConnection
+                val joiner = if (path.contains('?')) "&" else "?"
+                conn = URL(base + path + joiner + "code=" + URLEncoder.encode(code, "UTF-8")).openConnection() as HttpURLConnection
                 conn.connectTimeout = 3000
-                conn.readTimeout = 8000
+                conn.readTimeout = if (path.contains("wait=")) 30000 else 8000   // JOEL holds "wait" requests open up to 20 s
                 conn.useCaches = false
                 conn.instanceFollowRedirects = false
                 conn.requestMethod = method

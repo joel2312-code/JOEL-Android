@@ -276,13 +276,14 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 const pref = (k, d) => { try { return localStorage.getItem("joel." + k) ?? d; } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem("joel." + k, v); } catch (e) {} };
 
-function req(method, path, body) {
+function req(method, path, body, timeoutMs) {
   return new Promise(resolve => {
     const id = ++JOEL.id; JOEL.cb[id] = resolve;
     N.request(id, method, path, body ? JSON.stringify(body) : "");
-    setTimeout(() => { if (JOEL.cb[id]) { delete JOEL.cb[id]; resolve({ status: 0, text: "timeout" }); } }, 12000);
+    setTimeout(() => { if (JOEL.cb[id]) { delete JOEL.cb[id]; resolve({ status: 0, text: "timeout" }); } }, timeoutMs || 12000);
   });
 }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 JOEL._done = (id, status, text) => { const f = JOEL.cb[id]; if (f) { delete JOEL.cb[id]; f({ status, text }); } };
 JOEL.insets = (top, bottom, ime) => {
   const s = document.documentElement.style;
@@ -290,7 +291,7 @@ JOEL.insets = (top, bottom, ime) => {
   document.body.classList.toggle("kb", ime > 0);
   if (ime > 0) { const l = $("log"); l.scrollTop = l.scrollHeight; }
 };
-JOEL.paused = p => { const was = paused; paused = p; if (p) { if (phoneMic) N.stopListening(); } else if (was) { last = performance.now(); refresh(); requestAnimationFrame(frame); } };
+JOEL.paused = p => { const was = paused; paused = p; if (p) { if (phoneMic) N.stopListening(); } else if (was) { last = performance.now(); refresh(); watch(); requestAnimationFrame(frame); } };
 JOEL.back = () => {   // Android back button: close a sheet, then go back to the reactor, then leave the app
   if ($("settings").classList.contains("on")) { $("settings").classList.remove("on"); return true; }
   if ($("pair").classList.contains("on") && paired()) { $("pair").classList.remove("on"); return true; }
@@ -502,14 +503,35 @@ function problem(r) {
   }
 }
 let searching = false, lastSearch = 0;
-JOEL._found = (id, base) => { searching = false; if (base) { fails = 0; toast("Found JOEL again"); fillSettings(); refresh(); } };
-let busy = false, lastToday = "";
-async function refresh() {
+JOEL._found = (id, base) => { searching = false; if (base) { fails = 0; version = null; toast("Found JOEL again"); fillSettings(); refresh(); watch(); } };
+let busy = false, lastToday = "", watching = false, liveUpdates = true, version = null;
+async function refresh() {   // one immediate update (after a button, at start, coming back to the app)
   if (busy || paused || !paired()) return; busy = true;
   try {
     const r = await req("GET", "/api/state");
     if (r.status !== 200) { problem(r); return; }
     let d; try { d = JSON.parse(r.text); } catch (e) { problem({ status: 0 }); return; }
+    applyState(d);
+  } finally { busy = false; setStateText(); }
+}
+// Live updates: one request stays open on the PC, and JOEL answers it the moment anything changes
+// (a reply, listening, thinking, speaking). Older JOEL versions don't do this; then we just ask every 1.5 s.
+async function watch() {
+  if (watching || !liveUpdates) return; watching = true;
+  try {
+    while (!paused && paired() && liveUpdates) {
+      const r = await req("GET", "/api/state?wait=" + (version ?? "none"), null, 32000);
+      if (paused) break;
+      if (r.status !== 200) { problem(r); await sleep(1500); continue; }
+      let d; try { d = JSON.parse(r.text); } catch (e) { await sleep(1500); continue; }
+      applyState(d); setStateText();
+      if (d.version === undefined) { liveUpdates = false; break; }   // older JOEL on the PC
+      version = d.version;
+    }
+  } finally { watching = false; }
+}
+function applyState(d) {
+  {
     fails = 0; document.body.classList.remove("offline");
     S.state = d.state || "listening";
     const hab = JSON.stringify(d.habits), info = JSON.stringify(d.info);
@@ -524,7 +546,7 @@ async function refresh() {
     renderChat(); if (todayKey !== lastToday) { lastToday = todayKey; renderToday(); }
     if (habChanged) renderHabits(); if (infoChanged) renderToggles();
     const s = d.stats || {}; $("hstats").innerHTML = (s.battery != null ? `PC ${Math.round(s.battery)}%${s.charging ? " ⚡" : ""}` : "PC MAINS") + (s.cpu != null ? `<br>CPU ${Math.round(s.cpu)}%` : "");
-  } finally { busy = false; setStateText(); }
+  }
 }
 $("bannerbtn").onclick = () => openPair(true);
 
@@ -535,7 +557,7 @@ async function afterPair(err) {
   if (err) { $("perr").textContent = err; return; }
   $("perr").textContent = "Connecting…"; fails = 0; seenTail = null; S.lastReply = null;
   const r = await req("GET", "/api/state");
-  if (r.status === 200) { $("pair").classList.remove("on"); $("perr").textContent = ""; toast("Connected to JOEL"); buzz(30); refresh(); fillSettings(); }
+  if (r.status === 200) { $("pair").classList.remove("on"); $("perr").textContent = ""; toast("Connected to JOEL"); buzz(30); version = null; liveUpdates = true; refresh(); watch(); fillSettings(); }
   else { problem(r); $("perr").textContent = $("bannertext").textContent; }
 }
 JOEL._scanned = err => afterPair(err);
@@ -699,8 +721,9 @@ function frame(now) {
 
 // ------------------------------------------------------------------ start
 renderChat(true); renderHabits(); renderToggles(); setStateText(); fillSettings();
-if (!paired()) openPair(false); else refresh();
-setInterval(refresh, 1500);
+if (!paired()) openPair(false); else { refresh(); watch(); }
+setInterval(() => { if (!liveUpdates || !watching) refresh(); }, 1500);   // fallback when live updates aren't running
+setInterval(() => { if (!paused && paired() && liveUpdates && !watching) watch(); }, 5000);   // restart the live line if it stopped
 requestAnimationFrame(frame);
 try { N.ready(); } catch (e) {}
 </script></body></html>
