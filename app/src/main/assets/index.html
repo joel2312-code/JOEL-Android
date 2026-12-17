@@ -125,6 +125,23 @@ h2 small{margin-left:auto;font:500 11px var(--mono);letter-spacing:.06em;color:v
 .brain{width:100%;text-align:left}.brain .chk{width:22px;color:var(--accent);font-weight:700;flex:none}
 .brain .tx span{text-transform:none}.brain.on .tx b{color:var(--accent)}
 
+/* ---------- neural activity */
+#neural{width:100%;height:min(92vw,54vh);display:block;touch-action:none}
+.nfoot{display:flex;justify-content:space-between;font:600 10.5px var(--sans);letter-spacing:.16em;margin-top:6px}
+.nfoot b{color:var(--accent);font-weight:600}.nfoot span{color:var(--faint);font-family:var(--mono);letter-spacing:.06em}
+.nrow{display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid var(--line)}.nrow:first-child{border-top:0;padding-top:2px}
+.nrow>span{width:88px;flex:none;color:var(--muted);font-size:13px}
+.nrow .seg{margin:0;flex:1;gap:6px}.nrow .seg button{padding:8px 2px;font-size:12px;border-radius:10px}
+.nrow input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.nrow small{width:42px;text-align:right;font:500 11px var(--mono);color:var(--faint)}
+.ntog{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.ntog button,.nbtns button{padding:10px 4px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.ntog button.on{background:rgba(var(--a),.18);border-color:rgba(var(--a),.45);color:var(--text)}
+.nbtns{display:flex;gap:8px;margin-top:12px}.nbtns button{flex:1}.nbtns button:active,.ntog button:active{background:rgba(var(--a),.25)}
+.nchips{display:flex;flex-wrap:wrap;gap:8px}
+.nchip{padding:7px 11px;border-radius:99px;font:600 11px var(--mono);letter-spacing:.08em;background:rgba(var(--a),.14);border:1px solid rgba(var(--a),.35);color:var(--text)}
+.nchip.off{background:none;border-color:var(--line);color:var(--faint);text-decoration:line-through}
+
 /* ---------- nav */
 nav{display:flex;border-top:1px solid var(--line);background:rgba(11,10,23,.94);padding:6px 6px calc(var(--bot) + 6px)}
 body.kb nav{display:none}
@@ -218,6 +235,16 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
     <div class="add"><input id="habin" placeholder="Did something today? e.g. drank water" enterkeyhint="done"><button onclick="addHabit()">Log</button></div>
     <p class="hint">Tap a ring to log it for today. Miss a day and the streak starts again.</p>
   </section>
+  <section class="view" id="neuralv">
+    <h2>NEURAL ACTIVITY <small id="spikes">0 SPIKES/S</small></h2>
+    <div class="card"><canvas id="neural"></canvas><div class="nfoot"><b id="nstate">IDLE</b><span id="ntotal">0 TOTAL</span></div></div>
+    <p class="hint">Tap a node to poke it, tap the core to pulse everything.<br>Drag a node to move it, double-tap it to snap it back.</p>
+    <h2>LOOK</h2>
+    <div class="card" id="nlook"></div>
+    <h2>NODES <small>TAP TO SHOW / HIDE</small></h2>
+    <div class="card"><div class="nchips" id="nchips"></div></div>
+    <div class="nbtns"><button id="nsnap">Snap nodes back</button><button id="nreset">Reset look</button><button id="npulse">Pulse</button></div>
+  </section>
   <section class="view" id="remote">
     <h2>MEDIA</h2>
     <div class="grid" id="media"></div>
@@ -235,6 +262,7 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
   <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Chat</button>
   <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Today<span class="badge" id="rbadge"></span></button>
   <button data-v="habitsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg>Habits</button>
+  <button data-v="neuralv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="3.8" r="1.6"/><circle cx="19.5" cy="16" r="1.6"/><circle cx="4.5" cy="16" r="1.6"/><path d="M12 9.4V5.4M14.3 13.3l3.8 2M9.7 13.3l-3.8 2M13.5 4.5l5.3 10M10.5 4.5l-5.3 10M6.1 16h11.8" opacity=".55"/></svg>Neural</button>
   <button data-v="remote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 13h.01M14 13h.01M10 16.5h.01M14 16.5h.01"/></svg>Remote</button>
 </nav>
 
@@ -317,7 +345,7 @@ async function post(path, body) {
   return true;
 }
 async function send(text, viaVoice) {
-  text = String(text || "").trim(); if (!text) return; buzz();
+  text = String(text || "").trim(); if (!text) return; buzz(); askSpike(text);
   if (phoneSpeaking) N.stopSpeaking();
   awaitingVoiceReply = !!viaVoice; gotReply = false;
   S.lines.push(["you", text]); renderChat(true); showReply(["you", text]);
@@ -325,7 +353,7 @@ async function send(text, viaVoice) {
   if (!await post("/api/command", { text })) { localThinking = 0; toast("Couldn't reach JOEL"); }
   setTimeout(refresh, 250);
 }
-async function act(name, value, label) { buzz(); const ok = await post("/api/action", { name, value }); toast(ok ? (label || "Done") : "Couldn't reach JOEL"); setTimeout(refresh, 300); }
+async function act(name, value, label) { buzz(); actSpike(name); const ok = await post("/api/action", { name, value }); toast(ok ? (label || "Done") : "Couldn't reach JOEL"); setTimeout(refresh, 300); }
 function focusOn() { return !!(S.focus && S.focus.on); }
 
 // ------------------------------------------------------------------ talking to the phone
@@ -447,7 +475,7 @@ const MEDIA = [["prev", "Previous", "previous track"], ["play", "Play / pause", 
 const PC = [["lock", "Lock", "lock my laptop"], ["shot", "Screenshot", "take a screenshot"], ["sun", "Briefing", "good morning"], ["stop", "Stop talking", "@stop"], ["mini", "Mini HUD", "@mini"], ["desk", "Desk clock", "@desk"]];
 function keys(id, list) { $(id).innerHTML = list.map(([k, l], i) => `<button class="key${k === "play" ? " big" : ""}" data-i="${i}">${ico(k)}${l}</button>`).join("");
   $(id).querySelectorAll(".key").forEach(b => b.onclick = () => { const [, l, c] = list[+b.dataset.i]; b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 200);
-    if (c[0] === "@") act(c.slice(1), true, l); else { post("/api/command", { text: c }); buzz(); toast(l); } }); }
+    if (c[0] === "@") act(c.slice(1), true, l); else { askSpike(c); post("/api/command", { text: c }); buzz(); toast(l); } }); }
 keys("media", MEDIA); keys("pc", PC);
 function renderToggles() {
   const rows = [["mic", "Microphone", "Listens for “Hey Joel”"], ["voice", "Voice", "Speaks replies out loud"], ["camera", "Camera", "One photo only when you ask"]];
@@ -571,7 +599,7 @@ function applyState(d) {
     S.lines = d.lines || []; S.reminders = d.reminders || []; S.focus = d.focus || {};
     const habChanged = hab !== JSON.stringify(S.habits), infoChanged = info !== JSON.stringify(S.info);
     S.habits = d.habits || []; S.info = d.info || {}; S.brain = d.brain || {};
-    renderBrain(); showNotes(d.notes);
+    renderBrain(); showNotes(d.notes); neuralTools(d.tools);
     const rgb = hexToRgb(d.accent); if (rgb) R.target = rgb;
     onNewLines(newLines(S.lines));
     if (!S.lastReply && S.lines.length) showReply(S.lines[S.lines.length - 1]);
@@ -752,11 +780,383 @@ function frame(now) {
   if (levelClock > 0.04) { levelClock = 0; R.levels.push(R.levelSmooth); R.levels.shift(); S.level *= 0.85; }
   if ($("home").classList.contains("on") && !$("pair").classList.contains("on")) drawReactor($("reactor"), dt, false);
   if ($("pair").classList.contains("on")) drawReactor($("pairReactor"), dt, true);
+  neuralTick(dt, $("neuralv").classList.contains("on") && !$("pair").classList.contains("on"));
   requestAnimationFrame(frame);
 }
 
+// ------------------------------------------------------------------ neural activity (same graph as the PC HUD)
+// Each node is a part of JOEL's "brain". Spikes fly from the core to a node when that part is used: tools JOEL runs
+// on the PC (when the PC sends their names as "tools"), JOEL's state, this phone's mic and the buttons pressed here.
+// The look is set on the Neural tab and saved on this phone; nodes can be poked, dragged and pulsed.
+const NODES = ["WEATHER", "SEARCH", "READ", "BROWSER", "VISION", "APPS", "SYSTEM", "MUSIC",
+               "CALENDAR", "MAIL", "VOICE", "TIME", "MEMORY", "WAKE", "KEYS", "EARS"];
+const TOOL_NODES = [
+  [/weather/, "WEATHER"], [/web_answer|search_web|news|headline|search_conversations/, "SEARCH"],
+  [/look_at_screen|screenshot/, "VISION"], [/webpage|website|browser|youtube/, "BROWSER"],
+  [/read_|selected_text|search_documents|clipboard|excel|word_|find_files/, "READ"],
+  [/apple_reminder/, "TIME"], [/send_text/, "MAIL"], [/vault|apple_note|notes_read/, "MEMORY"],
+  [/app_look|app_click|app_menu/, "KEYS"], [/dark_mode/, "SYSTEM"],
+  [/open_app|open_file|open_folder|latest_file|window|routine|_file|watch/, "APPS"],
+  [/spotify|media|volume/, "MUSIC"], [/calendar|briefing/, "CALENDAR"], [/email|whatsapp|contact/, "MAIL"],
+  [/voice|translation|speaker/, "VOICE"], [/timer|reminder|stopwatch|focus/, "TIME"],
+  [/remember|forget|memor|note|history|backup|restore/, "MEMORY"], [/type_text|press_keys|copy_to/, "KEYS"],
+  [/status|brightness|radio|power|sleep|lock|diagnos|tidy|disturb|theme|hud_mode/, "SYSTEM"],
+];
+// what you typed or said on the phone, for a first spike before the PC's own tool spikes arrive
+const ASK_NODES = [
+  [/weather|rain|temperature/, "WEATHER"], [/remind|timer|alarm|stopwatch|focus/, "TIME"],
+  [/habit|streak|drank|logged/, "MEMORY"], [/news|search|who is|look up|google/, "SEARCH"],
+  [/play|pause|song|track|music|spotify|louder|quieter|mute|turn it/, "MUSIC"],
+  [/screenshot|look at|what's on my screen/, "VISION"], [/good morning|briefing|calendar|meeting|schedule/, "CALENDAR"],
+  [/email|whatsapp|message|text /, "MAIL"], [/lock|shut ?down|restart|battery|brightness|sleep/, "SYSTEM"],
+  [/open |launch /, "APPS"], [/youtube|website|browser/, "BROWSER"], [/read |clipboard|document/, "READ"],
+  [/remember|forget|note/, "MEMORY"], [/translate|voice/, "VOICE"],
+];
+const ACT_NODES = { talk: "WAKE", stop: "VOICE", mic: "EARS", voice: "VOICE", camera: "VISION", habit_check: "MEMORY",
+                    cancel_reminder: "TIME", focus: "TIME", mini: "APPS", desk: "TIME", brain: null };
+const NEURAL_KEY = "joel.neural.v1";
+const NS_DEFAULT = { layout: "ring", colours: "accent", ambient: 1, speed: 1, size: 1,
+                     labels: true, links: true, dust: true, trails: false, cascade: false, hidden: [], pos: {} };
+const NS = Object.assign(JSON.parse(JSON.stringify(NS_DEFAULT)),
+  (() => { try { const v = JSON.parse(localStorage.getItem(NEURAL_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } })());
+if (!Array.isArray(NS.hidden)) NS.hidden = [];
+if (!NS.pos || typeof NS.pos !== "object") NS.pos = {};
+function saveNeural() { try { localStorage.setItem(NEURAL_KEY, JSON.stringify(NS)); } catch (e) {} }
+const nVisible = () => NODES.filter(n => !NS.hidden.includes(n));
+const NSANS = getComputedStyle(document.body).getPropertyValue("--sans") || "sans-serif";
+const NK = 1.35;   // phone screens: bigger nodes and labels than the PC panel
+
+const NA = { dust: [], spikes: [], glow: {}, times: [], total: 0, ambient: 0, stats: {}, waves: [], spin: 0,
+             tip: null, drag: null, lastTap: null, geo: null, cols: {}, state: null, seenTool: null, clock: 0 };
+(function makeDust() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 46; i++) NA.dust.push({ a: rnd() * Math.PI * 2, r: 0.18 + rnd() * 0.6, s: 0.6 + rnd() * 1.1, p: rnd() * 6 });
+})();
+// node = a node name, or null for "any visible node". from = null (the core) or a node name (cascades).
+function fire(node, strength = 1, from = null) {
+  const vis = nVisible();
+  NA.total++; NA.times.push(performance.now());
+  if (!vis.length) return;
+  if (node && !vis.includes(node)) { if (NODES.includes(node)) return; node = null; }   // hidden: count it, don't draw it
+  if (!node) node = vis[Math.floor(Math.random() * vis.length)];
+  NA.spikes.push({ node, from, t: 0, speed: 1.4 + Math.random() * 0.8, strength });
+  NA.glow[node] = Math.max(NA.glow[node] || 0, 0.35 * strength);
+  if (NA.spikes.length > 120) NA.spikes.shift();
+}
+function noteUse(node, what) { const k = node || "CORE", st = NA.stats[k] = NA.stats[k] || { count: 0 }; st.count++; st.tool = what; st.at = Date.now(); }
+const nodeFor = (text, table) => { const hit = table.find(([re]) => re.test(text)); return hit ? hit[1] : null; };
+function toolSpike(name) {
+  const node = nodeFor(name, TOOL_NODES); noteUse(node, name);
+  for (let i = 0; i < 3; i++) setTimeout(() => fire(node, 1.6), i * 90);
+}
+function askSpike(text) {
+  const t = String(text).toLowerCase(), node = nodeFor(t, ASK_NODES) || nodeFor(t, TOOL_NODES);
+  noteUse(node, "you: " + String(text).slice(0, 30));
+  fire(node, 1.3); setTimeout(() => fire(node, 1.1), 110);
+}
+function actSpike(name) {
+  if (!(name in ACT_NODES)) return;
+  const node = ACT_NODES[name]; noteUse(node, "phone: " + name.replace(/_/g, " "));
+  if (node) poke(node); else pulseAll();
+}
+function stateSpike(st) {
+  if (st === "awake") { fire("WAKE", 1.6); fire("EARS", 1.2); }
+  if (st === "speaking") fire("VOICE", 1.4);
+  if (st === "thinking") fire(null, 1.2);
+}
+// tool names from the PC: [[time, name], ...]. The first list only marks where we are, so old tools don't all fire at once.
+function neuralTools(list) {
+  if (!Array.isArray(list)) return;
+  const newest = list.reduce((m, x) => Math.max(m, +(x && x[0]) || 0), 0);
+  if (NA.seenTool !== null) for (const x of list) if (x && +x[0] > NA.seenTool) toolSpike(String(x[1] || ""));
+  NA.seenTool = Math.max(NA.seenTool || 0, newest);
+}
+function poke(node) { for (let i = 0; i < 3; i++) setTimeout(() => fire(node, 1.5), i * 70); }
+function pulseAll() { NA.waves.push({ t: 0 }); nVisible().forEach((n, i) => setTimeout(() => fire(n, 1.15), i * 22)); }
+function agoText(at) {
+  const s = Math.round((Date.now() - at) / 1000);
+  return s < 5 ? "just now" : s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : Math.round(s / 3600) + "h ago";
+}
+function hueOf(rgb) {
+  const [r, g, b] = rgb.map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!d) return 0;
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+function hslRgb(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+  return [f(0), f(8), f(4)];
+}
+// where every node sits this frame, which nodes are linked, and each node's colour
+function neuralLayout(w, h, dt) {
+  const cx = w / 2, cy = h / 2, R0 = Math.min(w * 0.33, h * 0.38);
+  if (NS.layout === "orbit" && !(NA.drag && NA.drag.moved)) NA.spin = (NA.spin + dt * 0.07) % (Math.PI * 2);
+  const spin = NS.layout === "orbit" ? NA.spin : 0, cs = Math.cos(spin), sn = Math.sin(spin);
+  const vis = nVisible(), n = vis.length, P = {};
+  vis.forEach((name, i) => {
+    let nx, ny;
+    if (Array.isArray(NS.pos[name])) [nx, ny] = NS.pos[name];
+    else if (NS.layout === "stars") {
+      const r = 0.3 + 0.72 * Math.sqrt((i + 0.5) / n), a = i * 2.39996 - Math.PI / 2;
+      nx = Math.cos(a) * r; ny = Math.sin(a) * r;
+    } else { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; nx = Math.cos(a); ny = Math.sin(a); }
+    P[name] = [cx + (nx * cs - ny * sn) * R0, cy + (nx * sn + ny * cs) * R0];
+  });
+  const E = [], adj = {}, seen = new Set();
+  const link = (a, b, draw) => {
+    if (a === b) return; const k = a < b ? a + "|" + b : b + "|" + a; if (seen.has(k)) return; seen.add(k);
+    (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); if (draw) E.push([a, b]);
+  };
+  if (NS.layout === "stars") {
+    for (const a of vis) {
+      const near = vis.filter(b => b !== a).sort((b, c) =>
+        Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]) - Math.hypot(P[c][0] - P[a][0], P[c][1] - P[a][1]));
+      near.slice(0, 2).forEach(b => link(a, b, true));
+    }
+  } else if (n > 1) {
+    for (let i = 0; i < n; i++) {
+      link(vis[i], vis[(i + 1) % n], NS.layout === "web");
+      if (NS.layout === "web" && n > 4) link(vis[i], vis[(i + 2) % n], true);
+    }
+  }
+  const baseHue = hueOf(R.accent);
+  for (const name of vis) NA.cols[name] = NS.colours === "spectrum" ? hslRgb(baseHue + (NODES.indexOf(name) / NODES.length) * 360, 0.85, 0.68) : R.accent;
+  NA.geo = { cx, cy, R: R0, P, E, adj, vis };
+  return NA.geo;
+}
+const ncol = (name, a) => { const [r, g, b] = (NA.cols[name] || R.accent).map(Math.round); return `rgba(${r},${g},${b},${a})`; };
+function drawNeural(dt) {
+  const c = $("neural"); if (!c.clientWidth || !c.clientHeight) return;
+  const ctx = fit(c), w = c.clientWidth, h = c.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  const { cx, cy, R: R0, P, E, adj, vis } = neuralLayout(w, h, dt);
+  const sz = NS.size * NK, now = performance.now(), t = now / 1000;
+  if (NA.tip && NA.tip.until < now) NA.tip = null;
+  const hov = NA.drag ? NA.drag.node : NA.tip ? NA.tip.name : null;
+  // background activity: calm when idle, busy when thinking, ears follow the phone's mic
+  const st = viewState();
+  const rate = ({ thinking: 9, speaking: 4, awake: 3, booting: 6, offline: 0.3 }[st] ?? 1.6) * NS.ambient;
+  NA.ambient += dt * rate;
+  while (NA.ambient > 1) { NA.ambient -= 1; fire(st === "speaking" && Math.random() < 0.5 ? "VOICE" : null, 0.55); }
+  if (phoneMic && R.levelSmooth > 0.12 && Math.random() < dt * 10 * R.levelSmooth) fire("EARS", 0.9);
+  // shockwaves from tapping the core
+  for (const wv of NA.waves) wv.t += dt * 1.3;
+  NA.waves = NA.waves.filter(wv => wv.t < 1);
+  for (const wv of NA.waves) {
+    ctx.strokeStyle = rgba(0.55 * (1 - wv.t)); ctx.lineWidth = 2 * (1 - wv.t) + 0.5;
+    ctx.beginPath(); ctx.arc(cx, cy, R0 * 1.25 * (1 - Math.pow(1 - wv.t, 2)), 0, Math.PI * 2); ctx.stroke();
+  }
+  // faint links
+  ctx.lineWidth = 1;
+  if (NS.links) {
+    for (const n of vis) {
+      const [x, y] = P[n]; ctx.strokeStyle = n === hov ? ncol(n, 0.3) : rgba(0.07);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
+    }
+    for (const [a, b] of E) {
+      ctx.strokeStyle = a === hov || b === hov ? rgba(0.22) : rgba(0.08);
+      ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); ctx.stroke();
+    }
+  }
+  if (NS.dust) {
+    for (const d of NA.dust) {
+      const x = cx + Math.cos(d.a + t * 0.02) * d.r * R0, y = cy + Math.sin(d.a + t * 0.02) * d.r * R0;
+      ctx.fillStyle = rgba(0.12 + 0.1 * Math.sin(t * d.s + d.p)); ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // spikes travelling out from the core (or hopping between nodes when cascades are on)
+  for (const s of NA.spikes) s.t += dt * s.speed * NS.speed;
+  const born = [], ease = k => 1 - Math.pow(1 - k, 2);
+  NA.spikes = NA.spikes.filter(s => {
+    const to = P[s.node], from = s.from ? P[s.from] : [cx, cy];
+    if (!to || !from) return false;
+    if (s.t >= 1) {
+      NA.glow[s.node] = Math.min(1, (NA.glow[s.node] || 0) + 0.5 * s.strength);
+      const nb = adj[s.node];
+      if (NS.cascade && nb && nb.length && s.strength > 0.45 && Math.random() < 0.5)
+        born.push({ node: nb[Math.floor(Math.random() * nb.length)], from: s.node, t: 0, speed: 1.6 + Math.random() * 0.6, strength: s.strength * 0.6 });
+      return false;
+    }
+    const e = ease(s.t), px = from[0] + (to[0] - from[0]) * e, py = from[1] + (to[1] - from[1]) * e;
+    if (NS.trails) {
+      const e2 = ease(Math.max(0, s.t - 0.3)), qx = from[0] + (to[0] - from[0]) * e2, qy = from[1] + (to[1] - from[1]) * e2;
+      const lg = ctx.createLinearGradient(qx, qy, px, py);
+      lg.addColorStop(0, ncol(s.node, 0)); lg.addColorStop(1, ncol(s.node, 0.75 * Math.min(1, s.strength)));
+      ctx.strokeStyle = lg; ctx.lineWidth = 2.2 * s.strength; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(px, py); ctx.stroke(); ctx.lineWidth = 1;
+    } else {
+      ctx.strokeStyle = ncol(s.node, 0.25 * s.strength); ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(px, py); ctx.stroke();
+    }
+    const rr = 6 * s.strength, g = ctx.createRadialGradient(px, py, 0, px, py, rr);
+    g.addColorStop(0, ncol(s.node, 0.95)); g.addColorStop(1, ncol(s.node, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.fill();
+    return true;
+  });
+  NA.spikes.push(...born);
+  // nodes and labels
+  ctx.font = "600 " + (7.5 * NK).toFixed(1) + "px " + NSANS; ctx.textBaseline = "middle";
+  for (const n of vis) {
+    const glow = NA.glow[n] || 0; NA.glow[n] = Math.max(0, glow - dt * 0.9);
+    const [x, y] = P[n], isHov = n === hov, r = (4 + glow * 2.5 + (isHov ? 1.5 : 0)) * sz;
+    if (glow > 0.02 || isHov) {
+      const gl = Math.max(glow, isHov ? 0.5 : 0), g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+      g.addColorStop(0, ncol(n, 0.5 * gl)); g.addColorStop(1, ncol(n, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = ncol(n, 0.25 + glow * 0.7); ctx.strokeStyle = ncol(n, 0.55 + glow * 0.45); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (NS.pos[n]) { ctx.fillStyle = ncol(n, 0.9); ctx.beginPath(); ctx.arc(x, y, 1.4, 0, Math.PI * 2); ctx.fill(); }   // moved by hand
+    if (!NS.labels && !isHov && glow < 0.5) continue;
+    const dx = x - cx, dy = y - cy, dl = Math.hypot(dx, dy) || 1, ca = dx / dl, sa = dl < 2 ? 1 : dy / dl;
+    ctx.textAlign = ca > 0.35 ? "left" : ca < -0.35 ? "right" : "center";
+    ctx.fillStyle = isHov || glow > 0.2 ? ncol(n, 0.95) : "rgba(143,139,176,0.8)";
+    const off = r + 6;
+    ctx.fillText(n, x + ca * off, y + sa * (Math.abs(ca) > 0.35 ? off : off + 3));
+  }
+  // the core
+  const pulse = st === "thinking" || st === "speaking" ? 0.5 + 0.5 * Math.sin(t * 8) : 0;
+  const cr = (6 + pulse * 2 + (hov === "CORE" ? 1.5 : 0)) * sz;
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr * 3);
+  g.addColorStop(0, rgba(hov === "CORE" ? 0.75 : 0.55)); g.addColorStop(1, rgba(0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, cr * 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = rgba(0.9); ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
+  ctx.textAlign = "center"; ctx.fillStyle = "rgba(143,139,176,0.8)"; ctx.fillText("CORE", cx, cy + cr + 11);
+  if (hov && !(NA.drag && NA.drag.moved)) drawNeuralTip(ctx, w, h, hov);
+}
+function drawNeuralTip(ctx, w, h, name) {
+  const g = NA.geo, isCore = name === "CORE";
+  if (!isCore && !g.P[name]) { NA.tip = null; return; }
+  const [x, y] = isCore ? [g.cx, g.cy] : g.P[name], st = NA.stats[name];
+  const lines = isCore
+    ? [`${NA.total.toLocaleString()} spikes so far`, st ? `last unmatched: ${st.tool}` : "", "tap to pulse every node"]
+    : [st ? `${st.count} use${st.count === 1 ? "" : "s"} · ${agoText(st.at)}` : "not used yet",
+       st ? `last: ${st.tool}` : "", "tap: poke · drag: move" + (NS.pos[name] ? " · double-tap: snap back" : "")];
+  const rows = [name].concat(lines.filter(Boolean)), lh = 15;
+  const fontOf = i => (i ? "500 11px " : "700 11.5px ") + NSANS;
+  let tw = 0;
+  rows.forEach((r, i) => { ctx.font = fontOf(i); tw = Math.max(tw, ctx.measureText(r).width); });
+  const bw = Math.min(w - 8, tw + 20), bh = rows.length * lh + 11;
+  let bx = x + 14, by = y - bh - 10;
+  if (bx + bw > w - 4) bx = x - bw - 14;
+  if (bx < 4) bx = 4;
+  if (by < 4) by = y + 14;
+  if (by + bh > h - 4) by = h - bh - 4;
+  const rr = 8; ctx.beginPath();
+  ctx.moveTo(bx + rr, by); ctx.arcTo(bx + bw, by, bx + bw, by + bh, rr); ctx.arcTo(bx + bw, by + bh, bx, by + bh, rr);
+  ctx.arcTo(bx, by + bh, bx, by, rr); ctx.arcTo(bx, by, bx + bw, by, rr); ctx.closePath();
+  ctx.fillStyle = "rgba(20,18,41,0.94)"; ctx.fill(); ctx.strokeStyle = rgba(0.35); ctx.lineWidth = 1; ctx.stroke();
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  rows.forEach((r, i) => {
+    ctx.font = fontOf(i);
+    ctx.fillStyle = i === 0 ? (isCore ? rgba(0.95) : ncol(name, 0.95)) : i === rows.length - 1 ? "rgba(143,139,176,0.75)" : "rgba(236,233,255,0.88)";
+    ctx.fillText(r, bx + 10, by + 6 + lh / 2 + i * lh, bw - 20);
+  });
+}
+// every frame: state changes fire spikes even when the tab isn't open; the graph is only drawn while it is
+function neuralTick(dt, visible) {
+  const st = viewState();
+  if (st !== NA.state) { if (NA.state !== null) stateSpike(st); NA.state = st; }
+  if (!visible) { if (NA.spikes.length > 60) NA.spikes.splice(0, NA.spikes.length - 60); return; }
+  drawNeural(dt);
+  NA.clock += dt;
+  if (NA.clock > 0.4) {
+    NA.clock = 0; const now = performance.now();
+    NA.times = NA.times.filter(x => now - x < 3000);
+    $("spikes").textContent = Math.round(NA.times.length / 3) + " SPIKES/S";
+    $("ntotal").textContent = NA.total.toLocaleString() + " TOTAL";
+    $("nstate").textContent = phoneMic ? "LISTENING ON PHONE" : { thinking: "THINKING", speaking: "SPEAKING", awake: "LISTENING", booting: "BOOTING",
+      error: "FAULT", translating: "TRANSLATING", offline: "OFFLINE" }[st] || (focusOn() ? "FOCUS" : "IDLE");
+  }
+}
+
+// touch: tap a node to poke it, tap the core to pulse everything, drag to move a node, double-tap to snap it back
+function neuralPoint(e) { const r = $("neural").getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function neuralHit(x, y) {
+  const g = NA.geo; if (!g) return null;
+  let best = null, bd = Infinity;
+  for (const n of g.vis) { const d = Math.hypot(g.P[n][0] - x, g.P[n][1] - y); if (d < bd) { bd = d; best = n; } }
+  if (best && bd < Math.max(22, 12 * NS.size * NK)) return best;
+  if (Math.hypot(g.cx - x, g.cy - y) < 26 * NS.size) return "CORE";
+  return null;
+}
+(function neuralInput() {
+  const c = $("neural");
+  c.addEventListener("pointerdown", e => {
+    const [x, y] = neuralPoint(e), hit = neuralHit(x, y);
+    if (!hit) { NA.tip = null; return; }
+    e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (_) {}
+    NA.drag = { node: hit, x, y, moved: false };
+  });
+  c.addEventListener("pointermove", e => {
+    const d = NA.drag; if (!d) return;
+    const [mx, my] = neuralPoint(e);
+    if (!d.moved && Math.hypot(mx - d.x, my - d.y) < 8) return;
+    if (d.node === "CORE") return;
+    d.moved = true;
+    const g = NA.geo; let nx = (mx - g.cx) / g.R, ny = (my - g.cy) / g.R;
+    const rr = Math.hypot(nx, ny), lim = 1.3; if (rr > lim) { nx *= lim / rr; ny *= lim / rr; }
+    const s = NS.layout === "orbit" ? -NA.spin : 0;
+    NS.pos[d.node] = [nx * Math.cos(s) - ny * Math.sin(s), nx * Math.sin(s) + ny * Math.cos(s)];
+  });
+  c.addEventListener("pointerup", () => {
+    const d = NA.drag; NA.drag = null; if (!d) return;
+    const now = performance.now();
+    NA.tip = { name: d.node, until: now + 2800 };
+    if (d.moved) { saveNeural(); return; }
+    const lt = NA.lastTap; NA.lastTap = { node: d.node, at: now };
+    if (lt && lt.node === d.node && now - lt.at < 330 && NS.pos[d.node]) { delete NS.pos[d.node]; saveNeural(); buzz(); return; }
+    buzz(8);
+    if (d.node === "CORE") pulseAll(); else poke(d.node);
+  });
+  c.addEventListener("pointercancel", () => { const d = NA.drag; NA.drag = null; if (d && d.moved) saveNeural(); });
+})();
+
+// the Neural tab's settings
+function renderNeuralLook() {
+  const box = $("nlook"); box.innerHTML = "";
+  const redo = () => { saveNeural(); renderNeuralLook(); };
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const row = label => { const r = mk("div", "nrow"); r.appendChild(mk("span", null, label)); box.appendChild(r); return r; };
+  const choose = (label, key, opts) => {
+    const g = mk("div", "seg"); row(label).appendChild(g);
+    for (const [v, txt] of opts) {
+      const b = mk("button", NS[key] === v ? "on" : "", txt);
+      b.onclick = () => { NS[key] = v; if (key === "layout") NA.spin = 0; buzz(); redo(); };
+      g.appendChild(b);
+    }
+  };
+  const slide = (label, key, min, max, step, fmt) => {
+    const r = row(label), inp = mk("input"), out = mk("small", null, fmt(NS[key]));
+    inp.type = "range"; inp.min = min; inp.max = max; inp.step = step; inp.value = NS[key];
+    inp.oninput = () => { NS[key] = +inp.value; out.textContent = fmt(NS[key]); saveNeural(); };
+    r.append(inp, out);
+  };
+  const pct = v => Math.round(v * 100) + "%";
+  choose("Layout", "layout", [["ring", "Ring"], ["orbit", "Orbit"], ["web", "Web"], ["stars", "Stars"]]);
+  choose("Colours", "colours", [["accent", "Theme"], ["spectrum", "Spectrum"]]);
+  slide("Idle activity", "ambient", 0, 3, 0.05, v => v === 0 ? "off" : pct(v));
+  slide("Spike speed", "speed", 0.3, 3, 0.05, pct);
+  slide("Node size", "size", 0.6, 2, 0.05, pct);
+  const tg = mk("div", "ntog"); box.appendChild(tg);
+  for (const [label, key] of [["Labels", "labels"], ["Links", "links"], ["Dust", "dust"], ["Trails", "trails"], ["Cascades", "cascade"]]) {
+    const b = mk("button", NS[key] ? "on" : "", label);
+    b.onclick = () => { NS[key] = !NS[key]; buzz(); redo(); };
+    tg.appendChild(b);
+  }
+  const chips = $("nchips"); chips.innerHTML = "";
+  for (const n of NODES) {
+    const off = NS.hidden.includes(n), b = mk("button", "nchip" + (off ? " off" : ""), n);
+    b.onclick = () => { NS.hidden = off ? NS.hidden.filter(x => x !== n) : NS.hidden.concat(n); buzz(); redo(); if (off) fire(n, 1.6); };
+    chips.appendChild(b);
+  }
+}
+$("nsnap").onclick = () => { NS.pos = {}; buzz(); saveNeural(); toast("Nodes snapped back"); };
+$("nreset").onclick = () => { Object.assign(NS, JSON.parse(JSON.stringify(NS_DEFAULT))); NA.spin = 0; buzz(); saveNeural(); renderNeuralLook(); toast("Look reset"); };
+$("npulse").onclick = () => { buzz(); pulseAll(); };
+
 // ------------------------------------------------------------------ start
-renderChat(true); renderHabits(); renderToggles(); setStateText(); fillSettings();
+renderChat(true); renderHabits(); renderToggles(); renderNeuralLook(); setStateText(); fillSettings();
 if (!paired()) openPair(false); else { refresh(); watch(); }
 setInterval(() => { if (!liveUpdates || !watching) refresh(); }, 1500);   // fallback when live updates aren't running
 setInterval(() => { if (!paused && paired() && liveUpdates && !watching) watch(); }, 5000);   // restart the live line if it stopped
