@@ -297,7 +297,7 @@ JOEL.insets = (top, bottom, ime) => {
   document.body.classList.toggle("kb", ime > 0);
   if (ime > 0) { const l = $("log"); l.scrollTop = l.scrollHeight; }
 };
-JOEL.paused = p => { const was = paused; paused = p; if (p) { if (phoneMic) N.stopListening(); } else if (was) { last = performance.now(); seenTail = null; refresh(); watch(); requestAnimationFrame(frame); } };   // replies missed while away aren't read out
+JOEL.paused = p => { const was = paused; paused = p; if (p) { if (phoneMic) { N.stopListening(); phoneMic = false; document.body.classList.remove("phonemic"); $("heard").textContent = ""; } } else if (was) { last = performance.now(); seenTail = null; refresh(); watch(); requestAnimationFrame(frame); } };   // replies missed while away aren't read out
 JOEL.back = () => {   // Android back button: close a sheet, then go back to the reactor, then leave the app
   if ($("settings").classList.contains("on")) { $("settings").classList.remove("on"); return true; }
   if ($("pair").classList.contains("on") && paired()) { $("pair").classList.remove("on"); return true; }
