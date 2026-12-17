@@ -258,6 +258,7 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
 <div class="sheet" id="settings"><div class="panel">
   <h3>SETTINGS<button id="closeSet">×</button></h3>
   <div class="conn"><span class="dot"></span><div><b id="connName">JOEL on your PC</b><span id="connAddr"></span></div></div>
+  <div class="lbl">Away from home<span id="awayText"></span></div>
   <div class="lbl">Read JOEL's replies aloud on this phone<span>In JOEL's own British voice. JOEL still talks on the PC too unless you mute it in Remote.</span></div>
   <div class="seg" id="speakSeg"><button data-v="voice">When I talk</button><button data-v="always">Always</button><button data-v="never">Never</button></div>
   <div class="lbl">After a voice question<span>What the TALK button does once you finish speaking.</span></div>
@@ -266,7 +267,7 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
     <button class="cta ghost" id="rescan">Scan a new QR code</button>
     <button class="cta ghost danger" id="forget">Forget this PC</button>
   </div>
-  <p class="hint">At home, JOEL turns phone access on by itself when he starts, so the app just connects. On another network, click <b>Show QR</b> in the HUD. You only need to scan again if the app says the key changed.</p>
+  <p class="hint">At home, JOEL turns phone access on by himself when he starts, so the app just connects, here or (with Tailscale) anywhere. If you take the PC to another network, click <b>Show QR</b> there. You only need to scan again if the app says the key changed.</p>
   <div class="ver" id="ver"></div>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -523,6 +524,9 @@ function setStateText() {
 function problem(r) {
   const t = String(r.text || "");
   let msg = "Can't reach JOEL. Is JOEL running on your PC, and is this phone on the same Wi-Fi?", rescan = false;
+  try { const p = JSON.parse(N.getPairing()); msg = (p.remote || []).length
+      ? "Can't reach JOEL. Is JOEL running on your PC, and is Tailscale on here and on the PC?"
+      : msg + " To use JOEL on other networks, set up Tailscale (Settings)."; } catch (e) {}
   if (r.status === 403 && /key/i.test(t)) { msg = "JOEL made a new key. Click Show QR in the HUD and scan it again."; rescan = true; }
   else if (r.status === 403) msg = "JOEL only answers phones on its own network. Join the same Wi-Fi as the PC.";
   else if (r.status === 429) msg = "Too many wrong keys, so JOEL is ignoring this phone for 15 minutes.";
@@ -536,6 +540,7 @@ function problem(r) {
 }
 let searching = false, lastSearch = 0;
 JOEL._found = (id, base) => { searching = false; if (base) { fails = 0; version = null; toast("Found JOEL again"); fillSettings(); refresh(); watch(); } };
+let lastRemote = "";
 let busy = false, lastToday = "", watching = false, liveUpdates = true, version = null;
 async function refresh() {   // one immediate update (after a button, at start, coming back to the app)
   if (busy || paused || !paired()) return; busy = true;
@@ -570,6 +575,7 @@ function applyState(d) {
     S.lines = d.lines || []; S.reminders = d.reminders || []; S.focus = d.focus || {};
     const habChanged = hab !== JSON.stringify(S.habits), infoChanged = info !== JSON.stringify(S.info);
     S.habits = d.habits || []; S.info = d.info || {}; S.brain = d.brain || {};
+    if (Array.isArray(d.remote)) { const rk = JSON.stringify(d.remote); if (rk !== lastRemote) { lastRemote = rk; N.setRemote(rk); fillSettings(); } }
     renderBrain(); showNotes(d.notes);
     const rgb = hexToRgb(d.accent); if (rgb) R.target = rgb;
     onNewLines(newLines(S.lines));
@@ -601,7 +607,12 @@ function seg(id, key, dflt) { const box = $(id);
   const paint = () => box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === pref(key, dflt)));
   box.querySelectorAll("button").forEach(b => b.onclick = () => { setPref(key, b.dataset.v); paint(); buzz(); }); paint(); }
 seg("speakSeg", "speak", "voice"); seg("sendSeg", "send", "send");
-function fillSettings() { try { const p = JSON.parse(N.getPairing()); $("connAddr").textContent = (p.base || "").replace(/^https?:\/\//, ""); } catch (e) {}
+function fillSettings() { try { const p = JSON.parse(N.getPairing()), host = u => (u || "").replace(/^https?:\/\//, "");
+    $("connAddr").textContent = host(p.active || p.base) + ((p.remote || []).includes(p.active) ? " · via Tailscale" : "");
+    $("awayText").innerHTML = (p.remote || []).length
+      ? `Ready: on any other Wi-Fi or mobile data, the app reaches JOEL through Tailscale (${esc(host(p.remote[0]))}). Keep Tailscale switched on on this phone and the PC.`
+      : `To use JOEL on other Wi-Fi or mobile data: install <b>Tailscale</b> (free, tailscale.com) on your PC and on this phone, and sign in to the same account on both. Then open this app once at home and it's set up.`;
+  } catch (e) {}
   try { $("ver").textContent = "JOEL FOR ANDROID " + N.version(); } catch (e) {} }
 $("gear").onclick = () => { fillSettings(); $("settings").classList.add("on"); };
 $("closeSet").onclick = () => $("settings").classList.remove("on");

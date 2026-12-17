@@ -36,6 +36,24 @@ PC gets a new address on your Wi-Fi, the app finds it again by itself. On a diff
 You only need to scan again when the app tells you the key changed. That happens every 30 days, or when you
 show the QR code on a different network.
 
+## Use it away from home (other Wi-Fi or mobile data)
+
+The app can reach JOEL from anywhere through **Tailscale**, a free private network that links only your own devices.
+The connection is encrypted, and JOEL is never opened to the internet.
+
+1. On your PC: install Tailscale from [tailscale.com/download](https://tailscale.com/download) and sign in.
+2. On your phone: install **Tailscale** from the Play Store and sign in to the **same account**.
+3. With both connected, open the JOEL app once at home. JOEL tells the app his Tailscale address
+   (Settings › Away from home says **Ready**).
+
+From then on the app uses your home Wi-Fi when it can and switches to Tailscale by itself anywhere else. Keep
+Tailscale switched on, on both devices. The PC has to be on and running JOEL at home. This needs JOEL with
+`COMPANION_REMOTE = True` in config.py (the default).
+
+If the app can't reach JOEL over Tailscale, Windows Firewall may be blocking it: open **Windows Security › Firewall &
+network protection › Allow an app through firewall**, find **Python** (the one in JOEL's `venv` folder) and tick
+**Public** as well as **Private**.
+
 ## Build it yourself
 
 ### On GitHub (no software needed)
