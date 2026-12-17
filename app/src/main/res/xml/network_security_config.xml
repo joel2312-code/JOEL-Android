@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- JOEL's phone companion on the PC is plain HTTP on your home network (it has no certificate), so the app
+     must be allowed to use HTTP. The app only ever connects to the PC address saved when you scanned the QR code. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

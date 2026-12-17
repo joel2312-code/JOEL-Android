@@ -1,0 +1,21 @@
+# Build output
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+
+# Signing keys and built apps: never commit these
+*.jks
+*.keystore
+*.apk
+*.aab
+joel-release.base64.txt
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini

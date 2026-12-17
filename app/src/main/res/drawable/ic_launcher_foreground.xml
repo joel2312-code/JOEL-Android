@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- JOEL's arc reactor, drawn to sit inside the adaptive icon's safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#409B8AFF" android:pathData="M37,54 a17,17 0 1 0 34,0 a17,17 0 1 0 -34,0" />
+    <path android:strokeColor="#999B8AFF" android:strokeWidth="1" android:pathData="M23,54 a31,31 0 1 0 62,0 a31,31 0 1 0 -62,0" />
+    <path android:strokeColor="#FFB4A8FF" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M82.50,54.00 L85.00,54.00 M78.68,68.25 L80.85,69.50 M68.25,78.68 L69.50,80.85 M54.00,82.50 L54.00,85.00 M39.75,78.68 L38.50,80.85 M29.32,68.25 L27.15,69.50 M25.50,54.00 L23.00,54.00 M29.32,39.75 L27.15,38.50 M39.75,29.32 L38.50,27.15 M54.00,25.50 L54.00,23.00 M68.25,29.32 L69.50,27.15 M78.68,39.75 L80.85,38.50" />
+    <path android:strokeColor="#FF9B8AFF" android:strokeWidth="3.2" android:strokeLineCap="round" android:pathData="M58.34,29.38 A25,25 0 0 1 78.62,49.66 M73.15,70.07 A25,25 0 0 1 45.45,77.49 M30.51,62.55 A25,25 0 0 1 37.93,34.85" />
+    <path android:strokeColor="#CC9B8AFF" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M72.32,47.33 A19.5,19.5 0 0 1 72.32,60.67 M66.01,69.37 A19.5,19.5 0 0 1 53.32,73.49 M43.10,70.17 A19.5,19.5 0 0 1 35.26,59.37 M35.26,48.63 A19.5,19.5 0 0 1 43.10,37.83 M53.32,34.51 A19.5,19.5 0 0 1 66.01,38.63" />
+    <path android:strokeColor="#8CB4A8FF" android:strokeWidth="1.2" android:pathData="M64.83,60.25 L54.00,66.50 L43.17,60.25 L43.17,47.75 L54.00,41.50 L64.83,47.75 Z" />
+    <path android:fillColor="#FF9B8AFF" android:pathData="M44.5,54 a9.5,9.5 0 1 0 19.0,0 a9.5,9.5 0 1 0 -19.0,0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M47.5,54 a6.5,6.5 0 1 0 13.0,0 a6.5,6.5 0 1 0 -13.0,0" />
+</vector>
