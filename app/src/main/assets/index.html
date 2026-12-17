@@ -1,0 +1,669 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0a17"><title>JOEL</title>
+<!-- JOEL for Android. This page is bundled inside the app; it talks to companion.py on your PC through the
+     app's JoelNative bridge (see JoelBridge.kt), so it works like the phone companion page plus the arc
+     reactor, phone voice and spoken replies. -->
+<style>
+:root{--bg:#0b0a17;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.08);--text:#ece9ff;--muted:#8f8bb0;--faint:#5a5680;
+--accent:#9b8aff;--a:155,138,255;--danger:#ff5468;--ok:#6ee7a8;
+--sans:Roboto,"Segoe UI",system-ui,-apple-system,sans-serif;--mono:"Roboto Mono",ui-monospace,Menlo,Consolas,monospace;
+--top:0px;--bot:0px;--ime:0px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font:15px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+body{background:radial-gradient(120% 60% at 50% -10%,rgba(var(--a),.18),transparent 60%),var(--bg);display:flex;flex-direction:column;padding-bottom:var(--ime)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;color:var(--text);user-select:text;-webkit-user-select:text}
+header{padding:calc(var(--top) + 12px) 18px 10px;display:flex;align-items:center;gap:12px}
+.orb{width:34px;height:34px;border-radius:50%;flex:none;position:relative;
+background:radial-gradient(circle at 50% 50%,#fff 0,rgba(var(--a),1) 22%,rgba(var(--a),.25) 55%,transparent 70%);
+box-shadow:0 0 22px rgba(var(--a),.55);animation:breathe 4s ease-in-out infinite;transition:opacity .3s}
+.orb::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid rgba(var(--a),.35)}
+body.home .orb{opacity:0}
+body.offline .orb{filter:grayscale(1);opacity:.45;animation:none}
+@keyframes breathe{50%{transform:scale(.9);box-shadow:0 0 12px rgba(var(--a),.35)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brand h1{font:600 17px var(--sans);letter-spacing:.32em}
+.brand small{display:block;font:500 10px var(--mono);letter-spacing:.18em;color:var(--accent);text-transform:uppercase}
+.hstats{margin-left:auto;text-align:right;font:500 11px var(--mono);color:var(--muted);letter-spacing:.06em;line-height:1.5}
+.gear{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--muted);flex:none}
+.gear svg{width:21px;height:21px}.gear:active{background:rgba(255,255,255,.06)}
+.banner{display:none;margin:0 16px 8px;padding:9px 12px;border-radius:12px;background:rgba(255,84,104,.12);color:#ff9aa6;font-size:13px;border:1px solid rgba(255,84,104,.25);align-items:center;gap:10px}
+.banner button{margin-left:auto;flex:none;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.1);color:var(--text);font-size:12px;font-weight:600}
+body.offline .banner{display:flex}
+.focusbar{display:none;margin:0 16px 8px;padding:9px 12px;border-radius:12px;background:rgba(var(--a),.1);border:1px solid rgba(var(--a),.3);color:var(--accent);font:600 11px var(--mono);letter-spacing:.14em;align-items:center;gap:8px}
+body.focus .focusbar{display:flex}.focusbar button{margin-left:auto;color:var(--text);font:600 11px var(--sans);letter-spacing:.04em;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.08)}
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;overflow-y:auto;padding:4px 16px 16px;display:none}
+.view.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+
+/* ---------- reactor (home) */
+#home.on{display:flex;flex-direction:column;align-items:center;padding:0 16px 10px;overflow:hidden}
+.stage{position:relative;width:min(88vw,46vh);aspect-ratio:1;flex:none;margin-top:2px}
+#reactor{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.hstate{font:600 12px var(--mono);letter-spacing:.32em;color:var(--accent);text-transform:uppercase;margin-top:2px;text-shadow:0 0 12px rgba(var(--a),.6)}
+.heard{min-height:22px;margin-top:6px;color:var(--muted);font-size:15px;font-style:italic;text-align:center;max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reply{width:100%;flex:1;min-height:52px;margin-top:8px;padding:12px 14px;border-radius:18px;background:var(--card);border:1px solid var(--line);overflow-y:auto;font-size:15px;line-height:1.45;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.reply .who{display:block;font:600 10px var(--mono);letter-spacing:.2em;color:var(--accent);margin-bottom:3px}
+.reply.empty{color:var(--faint);display:grid;place-items:center;text-align:center;font-size:13.5px}
+.actions{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:12px;flex:none}
+.act{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;color:var(--faint);letter-spacing:.06em}
+.act .round{width:52px;height:52px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text)}
+.act.main .round{width:68px;height:68px;background:var(--accent);color:#0b0820;border:0;box-shadow:0 0 26px rgba(var(--a),.55)}
+.act.main .round svg{width:28px;height:28px}
+body.phonemic .act.main .round{animation:breathe 1.1s ease-in-out infinite;background:#fff}
+.act:active .round{transform:scale(.94)}
+.homechips{width:100%;padding:12px 0 0;flex:none}
+
+/* ---------- chat */
+#chat.on{display:flex;flex-direction:column;padding:0}
+#log{flex:1;overflow-y:auto;padding:6px 16px 10px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:84%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.42;word-wrap:break-word;white-space:pre-wrap;user-select:text;-webkit-user-select:text;animation:fade .2s ease}
+.msg.you{align-self:flex-end;background:linear-gradient(135deg,rgba(var(--a),.95),rgba(var(--a),.7));color:#0b0820;border-bottom-right-radius:6px}
+.msg.joel{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.typing{align-self:flex-start;display:none;gap:5px;padding:14px 16px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+body.thinking .typing{display:flex}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:dot 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes dot{40%{transform:translateY(-5px);opacity:1}0%,80%,100%{opacity:.35}}
+.empty{color:var(--faint);text-align:center;margin:auto;padding:30px 20px;font-size:14px}
+.empty b{display:block;color:var(--muted);font-size:16px;margin-bottom:4px;font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.homechips .chips{padding:0}
+.chip{flex:none;padding:8px 13px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--muted);white-space:nowrap}
+.chip:active{background:rgba(var(--a),.18);color:var(--text)}
+.composer{display:flex;gap:8px;align-items:center;padding:8px 12px 10px;border-top:1px solid var(--line);background:rgba(11,10,23,.85)}
+.composer input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(255,255,255,.05);padding:0 16px;outline:none;font-size:16px}
+.composer input:focus{border-color:rgba(var(--a),.55)}
+.round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;transition:transform .1s}
+.round svg{width:20px;height:20px}
+.send{background:var(--accent);color:#0b0820;box-shadow:0 0 18px rgba(var(--a),.4)}
+.mic{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--accent)}
+body.phonemic .mic{background:rgba(var(--a),.3);animation:breathe 1.1s infinite}
+
+/* ---------- cards (today / habits / remote) */
+h2{font:600 11px var(--sans);letter-spacing:.2em;color:var(--muted);margin:18px 2px 8px;display:flex;align-items:center;gap:8px}
+h2 small{margin-left:auto;font:500 11px var(--mono);letter-spacing:.06em;color:var(--faint)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.weather{display:flex;align-items:center;gap:16px;padding:18px}
+.weather .t{font:200 52px/1 var(--sans);letter-spacing:-.03em}.weather .t sup{font-size:18px;color:var(--muted);vertical-align:28px}
+.weather .c{color:var(--muted);text-transform:capitalize}.weather .c b{display:block;color:var(--text);font-weight:600;text-transform:none;font-size:13px;letter-spacing:.12em}
+.row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px solid var(--line)}.row:first-child{border-top:0}
+.row .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(var(--a),.14);color:var(--accent);flex:none;font-size:15px}
+.row .tx{flex:1;min-width:0}.row .tx b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .tx span{font:500 11px var(--mono);color:var(--muted);letter-spacing:.06em}
+.row .when{font:500 14px var(--mono);color:var(--accent)}
+.x{width:30px;height:30px;border-radius:50%;color:var(--faint);font-size:18px}.x:active{color:var(--danger)}
+.seg{display:flex;gap:8px;margin-top:10px}.seg button{flex:1;padding:11px 6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.seg button.on,.seg button:active{background:rgba(var(--a),.18);border-color:rgba(var(--a),.45);color:var(--text)}
+.focuscard{display:flex;align-items:center;gap:12px}.focuscard .tx b{font-weight:600}.focuscard .tx span{color:var(--muted);font-size:13px}
+.switch{margin-left:auto;width:50px;height:30px;border-radius:99px;background:rgba(255,255,255,.12);position:relative;flex:none;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch.on{background:var(--accent)}.switch.on::after{transform:translateX(20px)}
+.habits{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.habit{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px 12px;border-radius:18px;background:var(--card);border:1px solid var(--line);position:relative}
+.habit:active{transform:scale(.96)}
+.habit svg{width:66px;height:66px}.habit .trk{stroke:rgba(255,255,255,.08)}
+.habit .fil{stroke:var(--accent);transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 5px rgba(var(--a),.6))}
+.habit.todo .fil{stroke:rgba(var(--a),.45);filter:none}
+.habit text{fill:var(--text);font:600 18px var(--sans)}.habit text.u{fill:var(--muted);font:500 7px var(--mono);letter-spacing:.14em}
+.habit .n{font-size:13px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.habit .done{position:absolute;top:8px;right:8px;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#0b0820;font-size:11px;font-weight:700;display:grid;place-items:center}
+.habit.todo .done{display:none}
+.habit .tap{font:600 9px var(--mono);letter-spacing:.14em;color:var(--accent)}
+.habit:not(.todo) .tap{display:none}
+.add{display:flex;gap:8px;margin-top:12px}.add input{flex:1;width:0;min-width:0;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);padding:0 14px;outline:none;font-size:16px}
+.add button{flex:none;padding:0 16px;border-radius:14px;background:var(--accent);color:#0b0820;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.key{aspect-ratio:1.15;border-radius:18px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:12px;color:var(--muted);transition:transform .1s,background .15s}
+.key svg{width:24px;height:24px;color:var(--text)}
+.key:active{transform:scale(.94);background:rgba(var(--a),.2)}
+.key.big{background:rgba(var(--a),.14);border-color:rgba(var(--a),.35)}.key.big svg{color:var(--accent)}
+.key.flash{background:rgba(var(--a),.3)}
+.hint{color:var(--faint);font-size:12px;text-align:center;margin:14px 0 4px}
+
+/* ---------- nav */
+nav{display:flex;border-top:1px solid var(--line);background:rgba(11,10,23,.94);padding:6px 6px calc(var(--bot) + 6px)}
+body.kb nav{display:none}
+body.kb .composer{padding-bottom:10px}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:10.5px;letter-spacing:.06em;color:var(--faint);position:relative}
+nav svg{width:23px;height:23px}
+nav button.on{color:var(--accent)}nav button.on::before{content:"";position:absolute;top:-7px;width:26px;height:3px;border-radius:3px;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+nav .badge{position:absolute;top:2px;left:calc(50% + 8px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:#0b0820;font:700 10px/16px var(--sans);display:none}
+.toast{position:fixed;left:50%;bottom:calc(var(--bot) + var(--ime) + 84px);transform:translate(-50%,20px);opacity:0;padding:10px 16px;border-radius:99px;background:#1d1940;border:1px solid rgba(var(--a),.4);font-size:13px;transition:.25s;pointer-events:none;max-width:90vw;text-align:center;z-index:30}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- pairing + settings sheets */
+.sheet{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;background:rgba(6,5,14,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.sheet.on{display:flex;animation:fade .25s ease}
+.sheet .panel{margin-top:auto;background:#121027;border-top:1px solid rgba(var(--a),.3);border-radius:24px 24px 0 0;padding:20px 18px calc(var(--bot) + var(--ime) + 18px);max-height:92%;overflow-y:auto;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+#pair{background:var(--bg)}
+#pair .panel{margin:auto 0;background:none;border:0;box-shadow:none;padding:calc(var(--top) + 10px) 22px calc(var(--bot) + var(--ime) + 20px);text-align:center}
+#pairStage{width:min(62vw,30vh);aspect-ratio:1;margin:0 auto 6px;position:relative}
+#pairReactor{position:absolute;inset:0;width:100%;height:100%}
+.ptitle{font:600 24px var(--sans);letter-spacing:.34em;margin-bottom:2px}
+.psub{color:var(--muted);font-size:14px;margin-bottom:18px}
+.steps{text-align:left;counter-reset:s;margin:0 auto 18px;max-width:420px}
+.steps li{list-style:none;counter-increment:s;display:flex;gap:12px;padding:8px 0;color:var(--muted);font-size:14px}
+.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:rgba(var(--a),.18);color:var(--accent);font:600 12px/24px var(--mono);text-align:center}
+.steps b{color:var(--text);font-weight:600}
+.cta{width:100%;max-width:420px;height:52px;border-radius:16px;background:var(--accent);color:#0b0820;font-weight:700;font-size:16px;letter-spacing:.04em;display:inline-flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 0 26px rgba(var(--a),.45)}
+.cta svg{width:22px;height:22px}
+.cta.ghost{background:rgba(255,255,255,.06);color:var(--text);box-shadow:none;border:1px solid var(--line);font-weight:600}
+.or{color:var(--faint);font-size:12px;letter-spacing:.2em;margin:16px 0 10px}
+.paste{display:flex;gap:8px;max-width:420px;margin:0 auto}
+.paste input{flex:1;min-width:0;height:46px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);padding:0 14px;outline:none;font-size:14px}
+.paste button{flex:none;padding:0 16px;border-radius:14px;background:rgba(var(--a),.2);color:var(--text);font-weight:600}
+.perr{color:#ff9aa6;font-size:13px;min-height:20px;margin-top:10px}
+.sheet h3{font:600 12px var(--sans);letter-spacing:.24em;color:var(--muted);margin:4px 2px 12px;display:flex;align-items:center}
+.sheet h3 button{margin-left:auto;font-size:22px;color:var(--faint);width:34px;height:34px}
+.conn{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.conn .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);flex:none}
+body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--danger)}
+.conn b{display:block;font-weight:600}.conn span{color:var(--muted);font:500 12px var(--mono)}
+.sheet .seg{margin-top:6px}
+.sheet .lbl{font-size:14px;margin:16px 2px 2px}.sheet .lbl span{display:block;color:var(--muted);font-size:12.5px}
+.btns{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.danger{color:#ff9aa6!important}
+.ver{color:var(--faint);font:500 11px var(--mono);text-align:center;margin-top:14px;letter-spacing:.08em}
+</style></head><body class="offline home">
+<header>
+  <div class="orb" id="orb"></div>
+  <div class="brand"><h1>JOEL</h1><small id="state">connecting</small></div>
+  <div class="hstats" id="hstats"></div>
+  <button class="gear" id="gear" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+<div class="banner"><span id="bannertext">Can't reach JOEL.</span><button id="bannerbtn" hidden>Scan QR</button></div>
+<div class="focusbar"><span id="focustext">FOCUS MODE</span><button onclick="act('focus',false)">End</button></div>
+<main>
+  <section class="view on" id="home">
+    <div class="stage" id="stage"><canvas id="reactor"></canvas></div>
+    <div class="hstate" id="hstate">connecting</div>
+    <div class="heard" id="heard"></div>
+    <div class="reply empty" id="reply">Tap the reactor and talk.<br>Hold it to make JOEL listen on your PC.</div>
+    <div class="actions">
+      <button class="act" id="pcListen"><span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>PC LISTENS</button>
+      <button class="act main" id="talk"><span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>TALK</button>
+      <button class="act" id="hush"><span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></span>STOP</button>
+    </div>
+    <div class="homechips"><div class="chips" id="homechips"></div></div>
+  </section>
+  <section class="view" id="chat">
+    <div id="log"><div class="empty" id="empty"><b>Hi! I'm JOEL.</b>Type below, or tap the mic and talk to your phone.</div>
+      <div class="typing" id="typing"><i></i><i></i><i></i></div></div>
+    <div class="chips" id="chips"></div>
+    <form class="composer" id="form" autocomplete="off">
+      <button type="button" class="round mic" id="mic" title="Talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <input id="t" placeholder="Message JOEL…" enterkeyhint="send">
+      <button class="round send" title="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </section>
+  <section class="view" id="today">
+    <h2>WEATHER <small id="city"></small></h2>
+    <div class="card weather"><div class="t" id="temp">--</div><div class="c" id="cond">Fetching…</div></div>
+    <h2>FOCUS MODE</h2>
+    <div class="card"><div class="focuscard"><div class="tx"><b>Keep JOEL quiet</b><br><span id="focussub">Only timers and urgent things get through</span></div>
+      <button class="switch" id="focusw" onclick="act('focus', !focusOn())"></button></div>
+      <div class="seg"><button onclick="act('focus',25)">25 min</button><button onclick="act('focus',50)">50 min</button><button onclick="act('focus',90)">90 min</button></div></div>
+    <h2>REMINDERS &amp; TIMERS <small id="rcount"></small></h2>
+    <div class="card" id="rems"></div>
+    <div class="add"><input id="remin" placeholder="e.g. in 10 minutes check the oven" enterkeyhint="done"><button onclick="addRem()">Remind</button></div>
+  </section>
+  <section class="view" id="habitsv">
+    <h2>HABITS <small id="hcount"></small></h2>
+    <div class="habits" id="habits"></div>
+    <div class="add"><input id="habin" placeholder="Did something today? e.g. drank water" enterkeyhint="done"><button onclick="addHabit()">Log</button></div>
+    <p class="hint">Tap a ring to log it for today. Miss a day and the streak starts again.</p>
+  </section>
+  <section class="view" id="remote">
+    <h2>MEDIA</h2>
+    <div class="grid" id="media"></div>
+    <h2>PC</h2>
+    <div class="grid" id="pc"></div>
+    <h2>JOEL</h2>
+    <div class="card toggles" id="toggles"></div>
+  </section>
+</main>
+<nav id="nav">
+  <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>Reactor</button>
+  <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Chat</button>
+  <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Today<span class="badge" id="rbadge"></span></button>
+  <button data-v="habitsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg>Habits</button>
+  <button data-v="remote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 13h.01M14 13h.01M10 16.5h.01M14 16.5h.01"/></svg>Remote</button>
+</nav>
+
+<!-- first run / re-pair -->
+<div class="sheet" id="pair"><div class="panel">
+  <div id="pairStage"><canvas id="pairReactor"></canvas></div>
+  <div class="ptitle">JOEL</div>
+  <div class="psub">Connect this phone to JOEL on your PC</div>
+  <ol class="steps">
+    <li><span>Start JOEL on your PC. The phone must be on the <b>same Wi-Fi</b>.</span></li>
+    <li><span>In JOEL's HUD, click <b>Show QR</b>.</span></li>
+    <li><span>Tap <b>Scan QR code</b> below and point the camera at it.</span></li>
+  </ol>
+  <button class="cta" id="scanBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>Scan QR code</button>
+  <div class="or">OR PASTE THE LINK</div>
+  <div class="paste"><input id="pasteIn" placeholder="http://192.168.1.20:8765/?code=…" inputmode="url" autocapitalize="off" spellcheck="false"><button id="pasteBtn">Connect</button></div>
+  <div class="perr" id="perr"></div>
+</div></div>
+
+<!-- settings -->
+<div class="sheet" id="settings"><div class="panel">
+  <h3>SETTINGS<button id="closeSet">×</button></h3>
+  <div class="conn"><span class="dot"></span><div><b id="connName">JOEL on your PC</b><span id="connAddr"></span></div></div>
+  <div class="lbl">Read JOEL's replies aloud on this phone<span>Uses your phone's voice. JOEL still talks on the PC unless you mute it in Remote.</span></div>
+  <div class="seg" id="speakSeg"><button data-v="voice">When I talk</button><button data-v="always">Always</button><button data-v="never">Never</button></div>
+  <div class="lbl">After a voice question<span>What the TALK button does once you finish speaking.</span></div>
+  <div class="seg" id="sendSeg"><button data-v="send">Send right away</button><button data-v="review">Let me check it</button></div>
+  <div class="btns">
+    <button class="cta ghost" id="rescan">Scan a new QR code</button>
+    <button class="cta ghost danger" id="forget">Forget this PC</button>
+  </div>
+  <p class="hint">Phone access switches itself off on the PC after an hour with no phone using it. If the app says it can't reach JOEL, click <b>Show QR</b> in the HUD again; you don't need to re-scan unless the key changed.</p>
+  <div class="ver" id="ver"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ bridge to the Android app (JoelBridge.kt)
+const N = window.JoelNative;
+const JOEL = window.JOEL = { cb: {}, id: 0 };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const pref = (k, d) => { try { return localStorage.getItem("joel." + k) ?? d; } catch (e) { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem("joel." + k, v); } catch (e) {} };
+
+function req(method, path, body) {
+  return new Promise(resolve => {
+    const id = ++JOEL.id; JOEL.cb[id] = resolve;
+    N.request(id, method, path, body ? JSON.stringify(body) : "");
+    setTimeout(() => { if (JOEL.cb[id]) { delete JOEL.cb[id]; resolve({ status: 0, text: "timeout" }); } }, 12000);
+  });
+}
+JOEL._done = (id, status, text) => { const f = JOEL.cb[id]; if (f) { delete JOEL.cb[id]; f({ status, text }); } };
+JOEL.insets = (top, bottom, ime) => {
+  const s = document.documentElement.style;
+  s.setProperty("--top", top + "px"); s.setProperty("--bot", bottom + "px"); s.setProperty("--ime", ime + "px");
+  document.body.classList.toggle("kb", ime > 0);
+  if (ime > 0) { const l = $("log"); l.scrollTop = l.scrollHeight; }
+};
+JOEL.paused = p => { const was = paused; paused = p; if (p) { if (phoneMic) N.stopListening(); } else if (was) { last = performance.now(); refresh(); requestAnimationFrame(frame); } };
+JOEL.back = () => {   // Android back button: close a sheet, then go back to the reactor, then leave the app
+  if ($("settings").classList.contains("on")) { $("settings").classList.remove("on"); return true; }
+  if ($("pair").classList.contains("on") && paired()) { $("pair").classList.remove("on"); return true; }
+  if (!$("home").classList.contains("on") && !$("pair").classList.contains("on")) { showView("home"); return true; }
+  return false;
+};
+
+let S = { state: null, lines: [], reminders: [], habits: [], focus: {}, info: {} }, lastLines = "", fails = 0, paused = false;
+let phoneMic = false, phoneSpeaking = false, awaitingVoiceReply = false, gotReply = false, seenTail = null, localThinking = 0;
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2200); }
+function buzz(ms) { try { N.vibrate(ms || 12); } catch (e) {} }
+function paired() { try { return !!JSON.parse(N.getPairing()).base; } catch (e) { return false; } }
+
+async function post(path, body) {
+  const r = await req("POST", path, body);
+  if (r.status !== 200) { problem(r); return false; }
+  return true;
+}
+async function send(text, viaVoice) {
+  text = String(text || "").trim(); if (!text) return; buzz();
+  if (phoneSpeaking) N.stopSpeaking();
+  awaitingVoiceReply = !!viaVoice; gotReply = false;
+  S.lines.push(["you", text]); renderChat(true); showReply(["you", text]);
+  localThinking = Date.now(); document.body.classList.add("thinking"); setStateText();
+  if (!await post("/api/command", { text })) { localThinking = 0; toast("Couldn't reach JOEL"); }
+  setTimeout(refresh, 250);
+}
+async function act(name, value, label) { buzz(); const ok = await post("/api/action", { name, value }); toast(ok ? (label || "Done") : "Couldn't reach JOEL"); setTimeout(refresh, 300); }
+function focusOn() { return !!(S.focus && S.focus.on); }
+
+// ------------------------------------------------------------------ talking to the phone
+function talk() {
+  if (phoneMic) { N.stopListening(); return; }
+  if (phoneSpeaking) N.stopSpeaking();
+  buzz(18); phoneMic = true; document.body.classList.add("phonemic"); $("heard").textContent = "Listening…"; setStateText();
+  N.listen();
+}
+JOEL._listen = (kind, text) => {
+  if (kind === "level") { S.level = Math.max(S.level, Math.max(0, Math.min(1, (+text + 2) / 12))); return; }
+  if (kind === "partial") { $("heard").textContent = text ? "“" + text + "”" : "Listening…"; return; }
+  if (kind === "ready") return;
+  phoneMic = false; document.body.classList.remove("phonemic"); setStateText();
+  if (kind === "final") {
+    $("heard").textContent = text ? "“" + text + "”" : "";
+    if (!text) return;
+    if (pref("send", "send") === "review") { showView("chat"); $("t").value = text; $("t").focus(); }
+    else send(text, true);
+  } else if (kind === "error") { $("heard").textContent = ""; if (text) toast(text); }
+  else if (kind === "end") { if ($("heard").textContent === "Listening…") $("heard").textContent = ""; }
+};
+JOEL._speaking = on => { phoneSpeaking = !!on; };
+function cleanForSpeech(t) { return String(t).replace(/https?:\/\/\S+/g, "a link").replace(/[*_`#>|]/g, " ").replace(/\s+/g, " ").trim(); }
+
+// which of the lines are new since the last poll (the server sends a sliding window of the last 40)
+function newLines(lines) {
+  const key = l => l[0] + "\u0001" + l[1];
+  if (seenTail === null) { seenTail = lines.slice(-3).map(key); return []; }
+  const tail = seenTail; seenTail = lines.slice(-3).map(key);
+  if (!tail.length) return lines;
+  for (let i = lines.length - tail.length; i >= 0; i--) {
+    let ok = true; for (let j = 0; j < tail.length; j++) if (key(lines[i + j]) !== tail[j]) { ok = false; break; }
+    if (ok) return lines.slice(i + tail.length);
+  }
+  return lines.slice(-1);
+}
+function onNewLines(fresh) {
+  if (fresh.length) showReply(fresh[fresh.length - 1]);
+  const said = fresh.filter(l => l[0] === "joel").map(l => l[1]);
+  if (said.length) {
+    localThinking = 0; gotReply = true;
+    const mode = pref("speak", "voice");
+    if (mode === "always" || (mode === "voice" && awaitingVoiceReply)) N.speak(cleanForSpeech(said.join(" ")));
+  }
+  // keep reading out follow-up lines until JOEL is idle again after answering a voice question
+  if (gotReply && S.state === "listening") { awaitingVoiceReply = false; gotReply = false; }
+}
+function showReply(l) {
+  S.lastReply = l; const r = $("reply");
+  r.classList.remove("empty");
+  r.innerHTML = `<span class="who">${l[0] === "you" ? "YOU" : "JOEL"}</span>${esc(l[1])}`;
+  r.scrollTop = 0;
+}
+
+// ------------------------------------------------------------------ chat
+const CHIPS = [["What's the weather?", "what's the weather"], ["My reminders", "what are my reminders"], ["Briefing", "good morning"], ["My streaks", "how are my habit streaks"], ["Latest news", "latest news"]];
+for (const box of ["chips", "homechips"]) for (const [l, c] of CHIPS) { const b = document.createElement("button"); b.className = "chip"; b.textContent = l; b.onclick = () => send(c); $(box).appendChild(b); }
+function renderChat(force) {
+  const key = JSON.stringify(S.lines); if (!force && key === lastLines) return; lastLines = key;
+  const log = $("log"), end = log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
+  log.querySelectorAll(".msg").forEach(m => m.remove());
+  $("empty").style.display = S.lines.length ? "none" : "";
+  for (const [who, text] of S.lines) { const d = document.createElement("div"); d.className = "msg " + (who === "you" ? "you" : "joel"); d.textContent = text; log.insertBefore(d, $("typing")); }
+  if (end || force) log.scrollTop = log.scrollHeight;
+}
+$("form").onsubmit = e => { e.preventDefault(); const v = $("t").value; $("t").value = ""; send(v); };
+$("mic").onclick = talk;
+
+// ------------------------------------------------------------------ today
+function fmtLeft(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`; }
+function renderToday() {
+  const w = String(S.info.weather || ""), m = w.match(/(-?\d+)\s*°?\s*([CF])?\s*(.*)/i);
+  if (m) { $("temp").innerHTML = `${esc(m[1])}<sup>°${esc((m[2] || "C").toUpperCase())}</sup>`; $("cond").innerHTML = `<b>NOW</b>${esc((m[3] || "").toLowerCase())}`; }
+  else if (w) $("cond").textContent = w;
+  $("city").textContent = String(S.info.city || "").toUpperCase();
+  const r = S.reminders || [], box = $("rems"); $("rcount").textContent = r.length || "";
+  const badge = $("rbadge"); badge.textContent = r.length; badge.style.display = r.length ? "block" : "none";
+  if (!r.length) box.innerHTML = '<div class="empty" style="padding:14px">Nothing set. Try “remind me at 6 pm to call Mum”.</div>';
+  else box.innerHTML = r.map((x, i) => { const t = x.kind === "timer" || x.kind === "focus";
+    const when = t ? fmtLeft(x.due - Date.now() / 1000) : new Date(x.due * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return `<div class="row"><div class="ic">${t ? "⏱" : "◆"}</div><div class="tx"><b>${esc(x.text)}</b><span>${t ? "TIMER" : (x.urgent ? "URGENT REMINDER" : "REMINDER")}</span></div>
+      <div class="when" data-due="${t ? x.due : ""}">${esc(when)}</div><button class="x" data-i="${i}">×</button></div>`; }).join("");
+  box.querySelectorAll(".x").forEach(b => b.onclick = () => act("cancel_reminder", String(r[+b.dataset.i].text), "Cancelled"));
+  const f = S.focus || {}; $("focusw").classList.toggle("on", !!f.on); document.body.classList.toggle("focus", !!f.on);
+  let ft = "FOCUS MODE"; if (f.on && f.until) ft += ` · ${Math.max(0, Math.ceil((f.until * 1000 - Date.now()) / 60000))} MIN LEFT`; if (f.held) ft += ` · ${f.held} WAITING`;
+  $("focustext").textContent = ft; $("focussub").textContent = f.on ? (f.until ? "On — ends by itself" : "On until you switch it off") : "Only timers and urgent things get through";
+}
+setInterval(() => document.querySelectorAll("[data-due]").forEach(e => { if (e.dataset.due) e.textContent = fmtLeft(+e.dataset.due - Date.now() / 1000); }), 1000);
+function addRem() { const v = $("remin").value.trim(); if (!v) return; $("remin").value = ""; send(/^remind/i.test(v) ? v : "remind me " + v); toast("Sent to JOEL"); }
+$("remin").onkeydown = e => { if (e.key === "Enter") addRem(); };
+
+// ------------------------------------------------------------------ habits
+function ring(h) { const r = 26, c = 2 * Math.PI * r, span = Math.max(1, h.next - h.prev);
+  const f = h.streak <= 0 ? 0 : Math.max(.04, Math.min(1, (h.streak - h.prev) / span));
+  return `<svg viewBox="0 0 66 66"><circle class="trk" cx="33" cy="33" r="${r}" fill="none" stroke-width="5"/><circle class="fil" cx="33" cy="33" r="${r}" fill="none" stroke-width="5" stroke-linecap="round" transform="rotate(-90 33 33)" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}"/><text x="33" y="35" text-anchor="middle" dominant-baseline="middle">${h.streak}</text><text class="u" x="33" y="48" text-anchor="middle">${h.streak === 1 ? "DAY" : "DAYS"}</text></svg>`; }
+function renderHabits() {
+  const list = S.habits || [], box = $("habits");
+  $("hcount").textContent = list.length ? `${list.filter(h => h.done_today).length}/${list.length} TODAY` : "";
+  if (!list.length) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">No habits yet.<br>Log one below, or tell JOEL “I drank water today”.</div>'; return; }
+  box.innerHTML = list.map((h, i) => `<button class="habit${h.done_today ? "" : " todo"}" data-i="${i}">${ring(h)}<span class="done">✓</span><span class="n">${esc(h.name)}</span><span class="tap">TAP TO LOG</span></button>`).join("");
+  box.querySelectorAll(".habit").forEach(b => b.onclick = () => { const h = list[+b.dataset.i]; if (h.done_today) { toast(`${h.name}: ${h.streak} day streak · best ${h.best}`); return; } act("habit_check", h.name, `Logged ${h.name}`); });
+}
+function addHabit() { const v = $("habin").value.trim(); if (!v) return; $("habin").value = ""; act("habit_check", v, "Logged"); }
+$("habin").onkeydown = e => { if (e.key === "Enter") addHabit(); };
+
+// ------------------------------------------------------------------ remote
+const I = {
+  play: '<path d="M8 5l11 7-11 7z"/>', next: '<path d="M6 5l9 7-9 7zM18 5v14"/>', prev: '<path d="M18 5l-9 7 9 7zM6 5v14"/>',
+  up: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', down: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6"/>',
+  mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  shot: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>', mini: '<rect x="3" y="4" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="5" rx="1"/>',
+  desk: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'
+};
+const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+const MEDIA = [["prev", "Previous", "previous track"], ["play", "Play / pause", "pause"], ["next", "Next", "next song"], ["down", "Quieter", "turn it down"], ["mute", "Mute", "mute"], ["up", "Louder", "turn it up"]];
+const PC = [["lock", "Lock", "lock my laptop"], ["shot", "Screenshot", "take a screenshot"], ["sun", "Briefing", "good morning"], ["stop", "Stop talking", "@stop"], ["mini", "Mini HUD", "@mini"], ["desk", "Desk clock", "@desk"]];
+function keys(id, list) { $(id).innerHTML = list.map(([k, l], i) => `<button class="key${k === "play" ? " big" : ""}" data-i="${i}">${ico(k)}${l}</button>`).join("");
+  $(id).querySelectorAll(".key").forEach(b => b.onclick = () => { const [, l, c] = list[+b.dataset.i]; b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 200);
+    if (c[0] === "@") act(c.slice(1), true, l); else { post("/api/command", { text: c }); buzz(); toast(l); } }); }
+keys("media", MEDIA); keys("pc", PC);
+function renderToggles() {
+  const rows = [["mic", "Microphone", "Listens for “Hey Joel”"], ["voice", "Voice", "Speaks replies out loud"], ["camera", "Camera", "One photo only when you ask"]];
+  $("toggles").innerHTML = rows.map(([k, l, d]) => `<div class="row"><div class="tx"><b>${l}</b><span>${d.toUpperCase()}</span></div><button class="switch${(k === "camera" ? S.info[k] === true : S.info[k] !== false) ? " on" : ""}" data-k="${k}"></button></div>`).join("");
+  $("toggles").querySelectorAll(".switch").forEach(b => b.onclick = () => { const k = b.dataset.k, on = !b.classList.contains("on"); b.classList.toggle("on", on); S.info[k] = on; act(k, on, `${k[0].toUpperCase() + k.slice(1)} ${on ? "on" : "off"}`); });
+}
+
+// ------------------------------------------------------------------ tabs, home buttons
+function showView(v) {
+  $("nav").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v === v));
+  document.querySelectorAll(".view").forEach(x => x.classList.toggle("on", x.id === v));
+  document.body.classList.toggle("home", v === "home"); setPref("tab", v);
+  if (v === "chat") { const l = $("log"); l.scrollTop = l.scrollHeight; }
+}
+$("nav").querySelectorAll("button").forEach(b => b.onclick = () => showView(b.dataset.v));
+showView(pref("tab", "home"));
+$("talk").onclick = talk;
+$("pcListen").onclick = () => act("talk", true, "JOEL is listening on your PC");
+$("hush").onclick = () => { if (phoneMic) N.stopListening(); N.stopSpeaking(); act("stop", true, "Stopped"); };
+// the reactor itself: tap = talk to the phone, hold = make the PC listen
+(() => { const st = $("stage"); let t = 0, held = false;
+  st.addEventListener("pointerdown", () => { held = false; t = setTimeout(() => { held = true; buzz(30); act("talk", true, "JOEL is listening on your PC"); }, 550); });
+  const up = () => { clearTimeout(t); }; st.addEventListener("pointerup", () => { up(); if (!held) talk(); }); st.addEventListener("pointerleave", up); st.addEventListener("pointercancel", up);
+  st.addEventListener("contextmenu", e => e.preventDefault()); })();
+
+// ------------------------------------------------------------------ state from the PC
+const STATES = { listening: "standing by", awake: "listening", thinking: "thinking", speaking: "speaking", booting: "starting", error: "fault", translating: "translating" };
+function hexToRgb(hex) { const m = /^#([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return null; const n = parseInt(m[1], 16);
+  let rgb = [n >> 16, n >> 8 & 255, n & 255]; const mx = Math.max(...rgb); if (mx < 120) rgb = rgb.map(v => Math.min(255, v + 120 - mx)); return rgb; }
+function applyAccentCss() { const rgb = R.accent.map(Math.round); const s = document.documentElement.style;
+  s.setProperty("--a", rgb.join(",")); s.setProperty("--accent", `rgb(${rgb.join(",")})`); }
+function viewState() {   // what the reactor should look like right now
+  if (phoneMic) return "awake";
+  if (localThinking && Date.now() - localThinking < 20000 && (S.state === "listening" || S.state === "awake" || !S.state)) return "thinking";
+  if (phoneSpeaking) return "speaking";
+  if (document.body.classList.contains("offline")) return "offline";
+  return S.state || "listening";
+}
+function setStateText() {
+  const st = viewState();
+  const t = phoneMic ? "listening on phone" : st === "offline" ? "offline" : focusOn() && st === "listening" ? "focus mode" : (STATES[st] || st);
+  $("state").textContent = t; $("hstate").textContent = t;
+  for (const k of Object.keys(STATES)) document.body.classList.toggle(k, k === st);
+}
+function problem(r) {
+  const t = String(r.text || "");
+  let msg = "Can't reach JOEL. Is the PC awake, on the same Wi-Fi, with phone access on (Show QR in the HUD)?", rescan = false;
+  if (r.status === 403 && /key/i.test(t)) { msg = "JOEL made a new key. Click Show QR in the HUD and scan it again."; rescan = true; }
+  else if (r.status === 403) msg = "JOEL only answers phones on its own network. Join the same Wi-Fi as the PC.";
+  else if (r.status === 429) msg = "Too many wrong keys, so JOEL is ignoring this phone for 15 minutes.";
+  $("bannertext").textContent = msg; $("bannerbtn").hidden = !rescan;
+  if (++fails > 1 || r.status) { document.body.classList.add("offline"); setStateText(); }
+}
+let busy = false;
+async function refresh() {
+  if (busy || paused || !paired()) return; busy = true;
+  try {
+    const r = await req("GET", "/api/state");
+    if (r.status !== 200) { problem(r); return; }
+    let d; try { d = JSON.parse(r.text); } catch (e) { problem({ status: 0 }); return; }
+    fails = 0; document.body.classList.remove("offline");
+    S.state = d.state || "listening";
+    const hab = JSON.stringify(d.habits), info = JSON.stringify(d.info);
+    S.lines = d.lines || []; S.reminders = d.reminders || []; S.focus = d.focus || {};
+    const habChanged = hab !== JSON.stringify(S.habits), infoChanged = info !== JSON.stringify(S.info);
+    S.habits = d.habits || []; S.info = d.info || {};
+    const rgb = hexToRgb(d.accent); if (rgb) R.target = rgb;
+    onNewLines(newLines(S.lines));
+    if (!S.lastReply && S.lines.length) showReply(S.lines[S.lines.length - 1]);
+    if (S.state === "speaking" || S.state === "thinking") localThinking = 0;   // the PC has taken over showing it
+    renderChat(); renderToday(); if (habChanged) renderHabits(); if (infoChanged) renderToggles();
+    const s = d.stats || {}; $("hstats").innerHTML = (s.battery != null ? `PC ${Math.round(s.battery)}%${s.charging ? " ⚡" : ""}` : "PC MAINS") + (s.cpu != null ? `<br>CPU ${Math.round(s.cpu)}%` : "");
+  } finally { busy = false; setStateText(); }
+}
+$("bannerbtn").onclick = () => openPair(true);
+
+// ------------------------------------------------------------------ pairing + settings
+function openPair(scanNow) { $("perr").textContent = ""; $("settings").classList.remove("on"); $("pair").classList.add("on"); if (scanNow) N.scan(); }
+async function afterPair(err) {
+  if (err === "cancelled") return;
+  if (err) { $("perr").textContent = err; return; }
+  $("perr").textContent = "Connecting…"; fails = 0; seenTail = null; S.lastReply = null;
+  const r = await req("GET", "/api/state");
+  if (r.status === 200) { $("pair").classList.remove("on"); $("perr").textContent = ""; toast("Connected to JOEL"); buzz(30); refresh(); fillSettings(); }
+  else { problem(r); $("perr").textContent = $("bannertext").textContent; }
+}
+JOEL._scanned = err => afterPair(err);
+$("scanBtn").onclick = () => { $("perr").textContent = ""; N.scan(); };
+$("pasteBtn").onclick = () => afterPair(N.pair($("pasteIn").value));
+$("pasteIn").onkeydown = e => { if (e.key === "Enter") $("pasteBtn").click(); };
+function seg(id, key, dflt) { const box = $(id);
+  const paint = () => box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === pref(key, dflt)));
+  box.querySelectorAll("button").forEach(b => b.onclick = () => { setPref(key, b.dataset.v); paint(); buzz(); }); paint(); }
+seg("speakSeg", "speak", "voice"); seg("sendSeg", "send", "send");
+function fillSettings() { try { const p = JSON.parse(N.getPairing()); $("connAddr").textContent = (p.base || "").replace(/^https?:\/\//, ""); } catch (e) {}
+  try { $("ver").textContent = "JOEL FOR ANDROID " + N.version(); } catch (e) {} }
+$("gear").onclick = () => { fillSettings(); $("settings").classList.add("on"); };
+$("closeSet").onclick = () => $("settings").classList.remove("on");
+$("settings").onclick = e => { if (e.target.id === "settings") $("settings").classList.remove("on"); };
+$("rescan").onclick = () => openPair(true);
+$("forget").onclick = () => { N.forget(); S = { state: null, lines: [], reminders: [], habits: [], focus: {}, info: {} }; seenTail = null; S.lastReply = null;
+  renderChat(true); $("reply").className = "reply empty"; $("reply").innerHTML = "Tap the reactor and talk.<br>Hold it to make JOEL listen on your PC."; openPair(false); };
+
+// ------------------------------------------------------------------ the arc reactor (same drawing as the PC HUD)
+const R = { accent: [155, 138, 255], target: [155, 138, 255], level: 0, levelSmooth: 0, levels: new Array(160).fill(0) };
+S.level = 0;
+function fit(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return ctx;
+}
+const rgba = a => { const [r, g, b] = R.accent.map(Math.round); return `rgba(${r},${g},${b},${a})`; };
+let last = performance.now(), phase = 0, energy = 0.3, boot = 0, speakNoise = 0;
+function drawReactor(canvas, dt, small) {
+  const c = canvas, ctx = fit(c), w = c.clientWidth, h = c.clientHeight;
+  if (!w || !h) return;
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2, Rr = Math.max(30, Math.min(w, h) * 0.42);
+  const st = small ? "listening" : viewState(), L = R.levelSmooth;
+  const calm = (focusOn() && st === "listening") || st === "offline";
+  ctx.globalAlpha = calm ? 0.3 + 0.28 * (0.5 + 0.5 * Math.sin(performance.now() / 1000 * 0.8)) : 1;
+  const targetEnergy = calm ? 0.04 : { thinking: 1.0, speaking: 0.75, booting: 0.9, awake: 0.55, error: 0.4 }[st] ?? 0.3;
+  energy += (targetEnergy - energy) * Math.min(1, dt * 3);
+  phase += dt * (0.25 + energy * 1.1) * (calm ? 0.35 : 1);
+  boot = Math.min(1, boot + dt * 0.6);
+  ctx.lineCap = "round";
+
+  const halo = ctx.createRadialGradient(cx, cy, Rr * 0.05, cx, cy, Rr * 1.2);
+  halo.addColorStop(0, rgba(0.14 + L * 0.25)); halo.addColorStop(0.45, rgba(0.035 + L * 0.05)); halo.addColorStop(1, rgba(0));
+  ctx.fillStyle = halo; ctx.fillRect(cx - Rr * 1.3, cy - Rr * 1.3, Rr * 2.6, Rr * 2.6);
+
+  // outer tick ring: sparse majors like a dial
+  const ticks = small ? 48 : 72;
+  for (let i = 0; i < ticks * boot; i++) {
+    const a = (i / ticks) * Math.PI * 2 + phase * 0.05, major = i % 6 === 0;
+    const r1 = Rr * (major ? 0.93 : 0.97);
+    ctx.strokeStyle = rgba(major ? 0.7 : 0.16); ctx.lineWidth = major ? 1.6 : 1;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a) * Rr, cy + Math.sin(a) * Rr); ctx.stroke();
+  }
+  for (const [s, a] of [[1.03, 0.14], [0.87, 0.08], [0.6, 0.08]]) { ctx.strokeStyle = rgba(a); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, Rr * s, 0, Math.PI * 2); ctx.stroke(); }
+
+  // three counter-rotating segment rings
+  ctx.save(); ctx.shadowColor = rgba(0.9); ctx.shadowBlur = 12;
+  const rings = [[0.87, 3, 0.5, 3, 1], [0.77, 5, 0.3, 2, -1.5], [0.68, 2, 1.1, 1.5, 0.8]];
+  rings.forEach(([s, n, ext, lw, dir], k) => {
+    for (let i = 0; i < n; i++) {
+      const start = phase * dir * (k === 1 ? 0.9 : 0.6) + (i / n) * Math.PI * 2 + k;
+      ctx.strokeStyle = rgba(0.85 - k * 0.2); ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.arc(cx, cy, Rr * s, start, start + ext * boot); ctx.stroke();
+    }
+  });
+  ctx.restore();
+
+  // three orbiting satellites
+  for (let k = 0; k < 3; k++) {
+    const a = -phase * 0.7 + k * (Math.PI * 2 / 3), r = Rr * 1.08;
+    ctx.fillStyle = rgba(0.95);
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // voice ring: radial bars driven by the phone mic while you talk, and by JOEL's voice while he speaks
+  const bars = small ? 60 : 96, inner = Rr * 0.40, span = Rr * 0.17;
+  ctx.save(); ctx.shadowColor = rgba(0.8); ctx.shadowBlur = 8;
+  for (let i = 0; i < bars; i++) {
+    const half = i < bars / 2 ? i : bars - 1 - i;
+    const v = R.levels[R.levels.length - 1 - Math.floor(half * (R.levels.length / (bars / 2)) * 0.5)] || 0;
+    const shimmer = st === "thinking" ? 0.18 * (0.5 + 0.5 * Math.sin(phase * 4 + i * 0.5)) : 0;
+    const len = span * Math.min(1, v * 1.25 + shimmer);
+    if (len < 0.8) continue;
+    const a = (i / bars) * Math.PI * 2 - Math.PI / 2;
+    ctx.strokeStyle = rgba(0.35 + Math.min(0.6, v));
+    ctx.lineWidth = Math.max(1.5, (Math.PI * 2 * inner / bars) * 0.45);
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+    ctx.lineTo(cx + Math.cos(a) * (inner + len), cy + Math.sin(a) * (inner + len)); ctx.stroke();
+  }
+  ctx.restore();
+
+  // thinking comet
+  if (st === "thinking" || st === "booting") {
+    for (let j = 0; j < 18; j++) {
+      const a = phase * 3.2 - j * 0.07, r = Rr * 0.6;
+      ctx.fillStyle = rgba(0.9 * (1 - j / 18));
+      ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3 * (1 - j / 22), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // the core
+  const speakPulse = st === "speaking" ? 0.08 * (0.5 + 0.5 * Math.sin(performance.now() / 110)) : 0;
+  const breathe = 0.02 * Math.sin(performance.now() / 900);
+  const core = Rr * (0.2 + breathe + speakPulse + L * 0.08);
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, core * 1.7);
+  g.addColorStop(0, "rgba(255,255,255,0.95)"); g.addColorStop(0.16, rgba(0.95)); g.addColorStop(0.5, rgba(0.32)); g.addColorStop(1, rgba(0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, core * 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = rgba(0.65); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(cx, cy, core * 1.05, 0, Math.PI * 2); ctx.stroke();
+  // twin hexagon frame, slowly counter-rotating
+  for (const [sz, dir, al] of [[0.33, 1, 0.35], [0.3, -0.7, 0.2]]) {
+    ctx.strokeStyle = rgba(al); ctx.lineWidth = 1; ctx.beginPath();
+    for (let k = 0; k <= 6; k++) { const a = k * Math.PI / 3 + phase * 0.15 * dir, r = Rr * sz; k ? ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+let levelClock = 0;
+function frame(now) {
+  if (paused) return;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  for (let i = 0; i < 3; i++) R.accent[i] += (R.target[i] - R.accent[i]) * Math.min(1, dt * 4);
+  applyAccentCss();
+  // JOEL's voice has no level on the phone, so while he speaks the ring follows a lively made-up one
+  if (viewState() === "speaking") { speakNoise += dt * 9; S.level = Math.max(S.level, 0.25 + 0.35 * Math.abs(Math.sin(speakNoise) * Math.sin(speakNoise * 0.37 + 1))); }
+  R.level = S.level;
+  R.levelSmooth += (R.level - R.levelSmooth) * Math.min(1, dt * (R.level > R.levelSmooth ? 18 : 6));
+  levelClock += dt;
+  if (levelClock > 0.04) { levelClock = 0; R.levels.push(R.levelSmooth); R.levels.shift(); S.level *= 0.85; }
+  if ($("home").classList.contains("on") && !$("pair").classList.contains("on")) drawReactor($("reactor"), dt, false);
+  if ($("pair").classList.contains("on")) drawReactor($("pairReactor"), dt, true);
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------ start
+renderChat(true); renderHabits(); renderToggles(); setStateText(); fillSettings();
+if (!paired()) openPair(false); else refresh();
+setInterval(refresh, 1500);
+requestAnimationFrame(frame);
+try { N.ready(); } catch (e) {}
+</script></body></html>
