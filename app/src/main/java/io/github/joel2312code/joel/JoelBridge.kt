@@ -272,8 +272,16 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
 
     // ------------------------------------------------------------------ the phone's microphone
 
+    private var retriedListen = false   // one quiet retry when the phone's speech service drops out
+
     @JavascriptInterface
-    fun listen() = main.post { startListening() }
+    fun listen() = main.post { retriedListen = false; startListening() }
+
+    /** Let go of the phone's speech service once we're done, so the next TALK starts clean. */
+    private fun releaseRecognizer() {
+        recognizer?.let { try { it.destroy() } catch (e: Exception) {} }
+        recognizer = null
+    }
 
     @JavascriptInterface
     fun stopListening() = main.post { recognizer?.stopListening() }
@@ -288,9 +296,17 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
             call("_listen", "error", "This phone has no speech recognition. Install or enable Google's voice typing.")
             return
         }
+        // JOEL must not talk over the microphone: stop his voice first
+        speechGeneration.incrementAndGet()
+        player?.let { try { it.stop() } catch (e: Exception) {}; it.release() }
+        player = null
         tts?.stop()
-        recognizer?.destroy()
-        val r = SpeechRecognizer.createSpeechRecognizer(activity)
+        js("window.JOEL && JOEL._speaking(false)")
+        releaseRecognizer()
+        val r = try { SpeechRecognizer.createSpeechRecognizer(activity) } catch (e: Exception) {
+            call("_listen", "error", "The phone's speech recognition couldn't start. Try again in a moment.")
+            return
+        }
         recognizer = r
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = call("_listen", "ready", "")
@@ -300,17 +316,35 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
             override fun onEndOfSpeech() {}
             override fun onPartialResults(partial: Bundle?) =
                 call("_listen", "partial", partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: "")
-            override fun onResults(results: Bundle?) =
+            override fun onResults(results: Bundle?) {
                 call("_listen", "final", results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: "")
+                main.post { if (recognizer === r) releaseRecognizer() }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
-            override fun onError(error: Int) = call("_listen", "error", when (error) {
-                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch that. Tap and try again."
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "JOEL needs microphone permission to hear you."
-                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition needs the internet."
-                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "The microphone is busy. Try again in a moment."
-                SpeechRecognizer.ERROR_CLIENT -> ""   // we stopped it ourselves
-                else -> "Speech recognition failed (error $error)."
-            })
+            override fun onError(error: Int) {
+                if (recognizer !== r) return   // an old session ending after a new one started
+                // 11 = the speech service disconnected (it restarted or crashed), 4 = server error, 8 = busy:
+                // these usually clear at once, so start a fresh session and try once more without bothering you.
+                if (error in listOf(11, SpeechRecognizer.ERROR_SERVER, SpeechRecognizer.ERROR_RECOGNIZER_BUSY) && !retriedListen) {
+                    retriedListen = true
+                    releaseRecognizer()
+                    main.postDelayed({ startListening() }, 450)
+                    return
+                }
+                releaseRecognizer()
+                call("_listen", "error", when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch that. Tap and try again."
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "JOEL needs microphone permission to hear you."
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition needs the internet."
+                    SpeechRecognizer.ERROR_AUDIO -> "The microphone isn't available. Is another app using it?"
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY, 11, SpeechRecognizer.ERROR_SERVER ->
+                        "The phone's speech service is restarting. Tap TALK again in a second."
+                    10 -> "Too many tries in a row. Wait a few seconds, then tap TALK."
+                    12, 13 -> "Your phone's voice typing doesn't have this language ready. Check Settings › Google › voice typing languages."
+                    SpeechRecognizer.ERROR_CLIENT -> ""   // we stopped it ourselves
+                    else -> "Speech recognition stopped (code $error). Tap TALK to try again."
+                })
+            }
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -438,6 +472,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
 
     fun onPause() {
         recognizer?.cancel()
+        releaseRecognizer()
         stopSpeaking()
     }
 
