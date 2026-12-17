@@ -64,12 +64,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: JOEL for Android ${{ env.VERSION_NAME }}
           files: JOEL-*.apk
-          body: |
-            **Install:** open this page on your Android phone (Android 8 or newer), tap the `.apk` below, then allow
-            "Install unknown apps" for your browser when Android asks.
-
-            **Connect:** this app is a remote for [JOEL](https://github.com/joel2312-code/JOEL), which runs on your PC.
-            Start JOEL on your PC, click **Show QR** in the HUD, open the app and tap **Scan QR code**.
-            The phone has to be on the same Wi-Fi as the PC.
