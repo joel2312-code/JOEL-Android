@@ -259,7 +259,8 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
   <h3>SETTINGS<button id="closeSet">×</button></h3>
   <div class="conn"><span class="dot"></span><div><b id="connName">JOEL on your PC</b><span id="connAddr"></span></div></div>
   <div class="lbl">Read JOEL's replies aloud on this phone<span>In JOEL's own British voice. JOEL still talks on the PC too unless you mute it in Remote.</span></div>
-  <div class="seg" id="speakSeg"><button data-v="voice">When I talk</button><button data-v="always">Always</button><button data-v="never">Never</button></div>
+  <div class="seg" id="speakSeg"><button data-v="always">Always</button><button data-v="voice">When I talk</button><button data-v="never">Never</button></div>
+  <div class="seg"><button id="testVoice">▶ Test voice</button></div>
   <div class="lbl">After a voice question<span>What the TALK button does once you finish speaking.</span></div>
   <div class="seg" id="sendSeg"><button data-v="send">Send right away</button><button data-v="review">Let me check it</button></div>
   <div class="btns">
@@ -296,7 +297,7 @@ JOEL.insets = (top, bottom, ime) => {
   document.body.classList.toggle("kb", ime > 0);
   if (ime > 0) { const l = $("log"); l.scrollTop = l.scrollHeight; }
 };
-JOEL.paused = p => { const was = paused; paused = p; if (p) { if (phoneMic) N.stopListening(); } else if (was) { last = performance.now(); refresh(); watch(); requestAnimationFrame(frame); } };
+JOEL.paused = p => { const was = paused; paused = p; if (p) { if (phoneMic) N.stopListening(); } else if (was) { last = performance.now(); seenTail = null; refresh(); watch(); requestAnimationFrame(frame); } };   // replies missed while away aren't read out
 JOEL.back = () => {   // Android back button: close a sheet, then go back to the reactor, then leave the app
   if ($("settings").classList.contains("on")) { $("settings").classList.remove("on"); return true; }
   if ($("pair").classList.contains("on") && paired()) { $("pair").classList.remove("on"); return true; }
@@ -367,7 +368,7 @@ function onNewLines(fresh) {
   const said = fresh.filter(l => l[0] === "joel").map(l => l[1]);
   if (said.length) {
     localThinking = 0; gotReply = true;
-    const mode = pref("speak", "voice");
+    const mode = pref("speak", "always");
     if (mode === "always" || (mode === "voice" && awaitingVoiceReply)) N.speak(cleanForSpeech(said.join(" ")));
   }
   // keep reading out follow-up lines until JOEL is idle again after answering a voice question
@@ -600,9 +601,11 @@ $("pasteIn").onkeydown = e => { if (e.key === "Enter") $("pasteBtn").click(); };
 function seg(id, key, dflt) { const box = $(id);
   const paint = () => box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === pref(key, dflt)));
   box.querySelectorAll("button").forEach(b => b.onclick = () => { setPref(key, b.dataset.v); paint(); buzz(); }); paint(); }
-seg("speakSeg", "speak", "voice"); seg("sendSeg", "send", "send");
+seg("speakSeg", "speak", "always"); seg("sendSeg", "send", "send");
 function fillSettings() { try { const p = JSON.parse(N.getPairing()); $("connAddr").textContent = (p.base || "").replace(/^https?:\/\//, ""); } catch (e) {}
   try { $("ver").textContent = "JOEL FOR ANDROID " + N.version(); } catch (e) {} }
+$("testVoice").onclick = () => { buzz(); toast("Playing JOEL's voice… turn up the media volume if you can't hear it");
+  N.speak("Hello! This is JOEL, speaking from your phone. If you can hear me, the voice is working."); };
 $("gear").onclick = () => { fillSettings(); $("settings").classList.add("on"); };
 $("closeSet").onclick = () => $("settings").classList.remove("on");
 $("settings").onclick = e => { if (e.target.id === "settings") $("settings").classList.remove("on"); };
