@@ -122,6 +122,8 @@ h2 small{margin-left:auto;font:500 11px var(--mono);letter-spacing:.06em;color:v
 .key.big{background:rgba(var(--a),.14);border-color:rgba(var(--a),.35)}.key.big svg{color:var(--accent)}
 .key.flash{background:rgba(var(--a),.3)}
 .hint{color:var(--faint);font-size:12px;text-align:center;margin:14px 0 4px}
+.brain{width:100%;text-align:left}.brain .chk{width:22px;color:var(--accent);font-weight:700;flex:none}
+.brain .tx span{text-transform:none}.brain.on .tx b{color:var(--accent)}
 
 /* ---------- nav */
 nav{display:flex;border-top:1px solid var(--line);background:rgba(11,10,23,.94);padding:6px 6px calc(var(--bot) + 6px)}
@@ -221,6 +223,9 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
     <div class="grid" id="media"></div>
     <h2>PC</h2>
     <div class="grid" id="pc"></div>
+    <h2>BRAIN <small id="brainnow"></small></h2>
+    <div class="card" id="brains"></div>
+    <p class="hint">JOEL tests a brain before switching to it. Only AIs you've saved a key for on the PC are listed.</p>
     <h2>JOEL</h2>
     <div class="card toggles" id="toggles"></div>
   </section>
@@ -449,6 +454,33 @@ function renderToggles() {
   $("toggles").querySelectorAll(".switch").forEach(b => b.onclick = () => { const k = b.dataset.k, on = !b.classList.contains("on"); b.classList.toggle("on", on); S.info[k] = on; act(k, on, `${k[0].toUpperCase() + k.slice(1)} ${on ? "on" : "off"}`); });
 }
 
+// ------------------------------------------------------------------ brain (which AI JOEL thinks with)
+let lastBrain = "";
+function renderBrain() {
+  const b = S.brain || {}, list = b.brains || [], key = JSON.stringify(b);
+  if (key === lastBrain) return; lastBrain = key;
+  $("brainnow").textContent = String(b.brain || "").toUpperCase();
+  if (!list.length) { $("brains").innerHTML = '<div class="empty" style="padding:14px">No other brains yet. Add API keys on the PC (scripts › set_api_key) to choose here.</div>'; return; }
+  const rows = [["auto", "Automatic", "Your main brain, with backups when a key runs out"]]
+    .concat(list.map(x => [x.id, x.label, x.model || ""]));
+  $("brains").innerHTML = rows.map(([id, label, model], i) => {
+    const on = id === "auto" ? !b.brain_pinned : b.brain_pinned === id;
+    return `<button class="row brain${on ? " on" : ""}" data-i="${i}"><span class="chk">${on ? "✓" : ""}</span><div class="tx"><b>${esc(label)}</b><span>${esc(model)}</span></div></button>`;
+  }).join("");
+  $("brains").querySelectorAll(".brain").forEach(el => el.onclick = () => {
+    const [id, label] = rows[+el.dataset.i];
+    act("brain", id, id === "auto" ? "Back to automatic" : `Testing ${label}…`);
+  });
+}
+// JOEL's own short messages ("Switched to Gemini", "Didn't switch: ...") pop up on the phone too
+let seenNote = null;
+function showNotes(notes) {
+  notes = notes || [];
+  const newest = notes.length ? notes[notes.length - 1][0] : 0;
+  if (seenNote !== null) for (const [t, text] of notes) if (t > seenNote) toast(text);
+  seenNote = Math.max(seenNote || 0, newest);
+}
+
 // ------------------------------------------------------------------ tabs, home buttons
 function showView(v) {
   $("nav").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v === v));
@@ -537,7 +569,8 @@ function applyState(d) {
     const hab = JSON.stringify(d.habits), info = JSON.stringify(d.info);
     S.lines = d.lines || []; S.reminders = d.reminders || []; S.focus = d.focus || {};
     const habChanged = hab !== JSON.stringify(S.habits), infoChanged = info !== JSON.stringify(S.info);
-    S.habits = d.habits || []; S.info = d.info || {};
+    S.habits = d.habits || []; S.info = d.info || {}; S.brain = d.brain || {};
+    renderBrain(); showNotes(d.notes);
     const rgb = hexToRgb(d.accent); if (rgb) R.target = rgb;
     onNewLines(newLines(S.lines));
     if (!S.lastReply && S.lines.length) showReply(S.lines[S.lines.length - 1]);
