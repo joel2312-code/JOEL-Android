@@ -253,7 +253,7 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
 <div class="sheet" id="settings"><div class="panel">
   <h3>SETTINGS<button id="closeSet">×</button></h3>
   <div class="conn"><span class="dot"></span><div><b id="connName">JOEL on your PC</b><span id="connAddr"></span></div></div>
-  <div class="lbl">Read JOEL's replies aloud on this phone<span>Uses your phone's voice. JOEL still talks on the PC unless you mute it in Remote.</span></div>
+  <div class="lbl">Read JOEL's replies aloud on this phone<span>In JOEL's own British voice. JOEL still talks on the PC too unless you mute it in Remote.</span></div>
   <div class="seg" id="speakSeg"><button data-v="voice">When I talk</button><button data-v="always">Always</button><button data-v="never">Never</button></div>
   <div class="lbl">After a voice question<span>What the TALK button does once you finish speaking.</span></div>
   <div class="seg" id="sendSeg"><button data-v="send">Send right away</button><button data-v="review">Let me check it</button></div>
@@ -261,7 +261,7 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
     <button class="cta ghost" id="rescan">Scan a new QR code</button>
     <button class="cta ghost danger" id="forget">Forget this PC</button>
   </div>
-  <p class="hint">Phone access switches itself off on the PC after an hour with no phone using it. If the app says it can't reach JOEL, click <b>Show QR</b> in the HUD again; you don't need to re-scan unless the key changed.</p>
+  <p class="hint">At home, JOEL turns phone access on by itself when he starts, so the app just connects. On another network, click <b>Show QR</b> in the HUD. You only need to scan again if the app says the key changed.</p>
   <div class="ver" id="ver"></div>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -487,13 +487,20 @@ function setStateText() {
 }
 function problem(r) {
   const t = String(r.text || "");
-  let msg = "Can't reach JOEL. Is the PC awake, on the same Wi-Fi, with phone access on (Show QR in the HUD)?", rescan = false;
+  let msg = "Can't reach JOEL. Is JOEL running on your PC, and is this phone on the same Wi-Fi?", rescan = false;
   if (r.status === 403 && /key/i.test(t)) { msg = "JOEL made a new key. Click Show QR in the HUD and scan it again."; rescan = true; }
   else if (r.status === 403) msg = "JOEL only answers phones on its own network. Join the same Wi-Fi as the PC.";
   else if (r.status === 429) msg = "Too many wrong keys, so JOEL is ignoring this phone for 15 minutes.";
   $("bannertext").textContent = msg; $("bannerbtn").hidden = !rescan;
   if (++fails > 1 || r.status) { document.body.classList.add("offline"); setStateText(); }
+  // no answer at all for a while: the PC may have a new address on the Wi-Fi, so look for it (at most once a minute)
+  if (!r.status && fails >= 3 && !searching && Date.now() - lastSearch > 60000) {
+    searching = true; lastSearch = Date.now(); $("bannertext").textContent = "Looking for JOEL on this Wi-Fi…";
+    N.rediscover(++JOEL.id);
+  }
 }
+let searching = false, lastSearch = 0;
+JOEL._found = (id, base) => { searching = false; if (base) { fails = 0; toast("Found JOEL again"); fillSettings(); refresh(); } };
 let busy = false;
 async function refresh() {
   if (busy || paused || !paired()) return; busy = true;
