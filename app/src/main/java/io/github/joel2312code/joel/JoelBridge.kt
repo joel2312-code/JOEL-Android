@@ -23,7 +23,9 @@ import android.webkit.WebView
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.Inet4Address
@@ -46,6 +48,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * - speak(): reads replies in JOEL's own voice, made by JOEL on the PC (/api/voice, the same British male neural
  *   voice he uses there). If the PC can't make it, the phone's built-in British male voice is used instead.
  * - rediscover(): finds JOEL again on the home network when the PC's address has changed.
+ * - Away from home: JOEL tells the app his Tailscale address (a private network the user sets up on both
+ *   devices). When the home address doesn't answer, the app tries that one, and keeps using whichever works.
  *
  * Results go back to the page by calling functions on `window.JOEL`.
  */
@@ -99,8 +103,38 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     @JavascriptInterface
     fun getPairing(): String = JSONObject()
         .put("base", prefs.getString("base", "") ?: "")
+        .put("active", activeBase())
+        .put("remote", JSONArray(remotes()))
         .put("hasCode", !prefs.getString("code", "").isNullOrEmpty())
         .toString()
+
+    /** JOEL's Tailscale addresses, sent by JOEL himself. Only real Tailscale addresses are kept. */
+    @JavascriptInterface
+    fun setRemote(json: String) {
+        val list = try { JSONArray(json) } catch (e: Exception) { return }
+        val ok = (0 until list.length()).map { list.optString(it) }.filter { isTailscale(it) }.distinct().take(4)
+        if (ok != remotes()) prefs.edit().putString("remote", JSONArray(ok).toString()).apply()
+    }
+
+    private fun isTailscale(url: String): Boolean {
+        val uri = Uri.parse(url)
+        if (uri.scheme != "http") return false
+        val host = uri.host ?: return false
+        val parts = host.split('.').mapNotNull { it.toIntOrNull() }
+        return (parts.size == 4 && parts[0] == 100 && parts[1] in 64..127) || host.lowercase().startsWith("fd7a:115c:a1e0:")
+    }
+
+    private fun remotes(): List<String> = try {
+        val a = JSONArray(prefs.getString("remote", "[]") ?: "[]")
+        (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }
+    } catch (e: Exception) { emptyList() }
+
+    private fun activeBase(): String = prefs.getString("active", "").takeUnless { it.isNullOrEmpty() }
+        ?: (prefs.getString("base", "") ?: "")
+
+    /** Where to try JOEL, best first: the address that last worked, then home, then Tailscale. */
+    private fun candidates(): List<String> =
+        listOf(activeBase(), prefs.getString("base", "") ?: "").plus(remotes()).filter { it.isNotEmpty() }.distinct()
 
     /** Save the link from JOEL's QR code. Returns "" when it worked, otherwise what's wrong with it. */
     @JavascriptInterface
@@ -114,7 +148,8 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         if (code.isNullOrEmpty()) return "That link has no key in it. Use the QR code from JOEL's HUD (Show QR)."
         val port = if (uri.port > 0) ":${uri.port}" else ""
         val hostPart = if (host.contains(':')) "[$host]" else host   // IPv6
-        prefs.edit().putString("base", "${uri.scheme}://$hostPart$port").putString("code", code).apply()
+        prefs.edit().putString("base", "${uri.scheme}://$hostPart$port").putString("code", code)
+            .remove("active").remove("remote").apply()
         return ""
     }
 
@@ -145,71 +180,59 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     /** method "GET" or "POST", path like "/api/state". Answers with JOEL._done(id, status, text); status 0 = no connection. */
     @JavascriptInterface
     fun request(id: Int, method: String, path: String, body: String) {
-        val base = prefs.getString("base", "") ?: ""
-        val code = prefs.getString("code", "") ?: ""
-        if (base.isEmpty() || !path.startsWith("/") || (method != "GET" && method != "POST")) {
+        if (candidates().isEmpty() || !path.startsWith("/") || (method != "GET" && method != "POST")) {
             js("window.JOEL && JOEL._done($id,0,\"\")")
             return
         }
         pool.execute {
-            var status = 0
-            var text = ""
-            var conn: HttpURLConnection? = null
-            try {
-                val joiner = if (path.contains('?')) "&" else "?"
-                conn = URL(base + path + joiner + "code=" + URLEncoder.encode(code, "UTF-8")).openConnection() as HttpURLConnection
-                conn.connectTimeout = 3000
-                conn.readTimeout = if (path.contains("wait=")) 30000 else 8000   // JOEL holds "wait" requests open up to 20 s
-                conn.useCaches = false
-                conn.instanceFollowRedirects = false
-                conn.requestMethod = method
-                if (method == "POST") {
-                    val bytes = body.toByteArray(Charsets.UTF_8)
-                    conn.doOutput = true
-                    conn.setFixedLengthStreamingMode(bytes.size)
-                    conn.setRequestProperty("Content-Type", "application/json")
-                    conn.outputStream.use { it.write(bytes) }
-                }
-                status = conn.responseCode
-                val stream = if (status >= 400) conn.errorStream else conn.inputStream
-                text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            } catch (e: Exception) {
-                status = 0
-                text = e.javaClass.simpleName
-            } finally {
-                conn?.disconnect()
-            }
+            val readTimeout = if (path.contains("wait=")) 30000 else 8000   // JOEL holds "wait" requests open up to 20 s
+            val (status, _, bytes) = send(method, path, body.toByteArray(Charsets.UTF_8), readTimeout)
+            val text = if (status == 0) "" else String(bytes, Charsets.UTF_8)
             js("window.JOEL && JOEL._done($id,$status,${JSONObject.quote(text)})")
         }
     }
 
-    /** POST to JOEL on the PC; returns (status, content type, body bytes). Status 0 = no connection. */
-    private fun postBytes(path: String, json: String, timeoutMs: Int): Triple<Int, String, ByteArray> {
-        val base = prefs.getString("base", "") ?: ""
+    /** Send to JOEL at the first address that answers (see candidates()) and remember it. Status 0 = none answered. */
+    private fun send(method: String, path: String, body: ByteArray, readTimeoutMs: Int): Triple<Int, String, ByteArray> {
         val code = prefs.getString("code", "") ?: ""
-        if (base.isEmpty()) return Triple(0, "", ByteArray(0))
-        var conn: HttpURLConnection? = null
-        return try {
-            conn = URL(base + path + "?code=" + URLEncoder.encode(code, "UTF-8")).openConnection() as HttpURLConnection
-            conn.connectTimeout = 3000
-            conn.readTimeout = timeoutMs
-            conn.useCaches = false
-            conn.instanceFollowRedirects = false
-            conn.requestMethod = "POST"
-            val bytes = json.toByteArray(Charsets.UTF_8)
-            conn.doOutput = true
-            conn.setFixedLengthStreamingMode(bytes.size)
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.outputStream.use { it.write(bytes) }
-            val status = conn.responseCode
-            val body = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
-            Triple(status, conn.contentType ?: "", body)
-        } catch (e: Exception) {
-            Triple(0, "", ByteArray(0))
-        } finally {
-            conn?.disconnect()
+        for ((i, base) in candidates().withIndex()) {
+            var conn: HttpURLConnection? = null
+            var connected = false
+            try {
+                val joiner = if (path.contains('?')) "&" else "?"
+                conn = URL(base + path + joiner + "code=" + URLEncoder.encode(code, "UTF-8")).openConnection() as HttpURLConnection
+                conn.connectTimeout = if (i == 0) 3000 else 2500
+                conn.readTimeout = readTimeoutMs
+                conn.useCaches = false
+                conn.instanceFollowRedirects = false
+                conn.requestMethod = method
+                if (method == "POST") {
+                    conn.doOutput = true
+                    conn.setFixedLengthStreamingMode(body.size)
+                    conn.setRequestProperty("Content-Type", "application/json")
+                }
+                conn.connect()
+                connected = true   // from here on JOEL has (or will get) the request: never send it twice
+                if (method == "POST") conn.outputStream.use { it.write(body) }
+                val status = conn.responseCode
+                val bytes = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
+                if (base != activeBase()) prefs.edit().putString("active", base).apply()
+                return Triple(status, conn.contentType ?: "", bytes)
+            } catch (e: IOException) {
+                if (connected) return Triple(0, "", ByteArray(0))
+                // not reachable this way (different Wi-Fi, Tailscale off...): try the next address
+            } catch (e: Exception) {
+                return Triple(0, "", ByteArray(0))
+            } finally {
+                conn?.disconnect()
+            }
         }
+        return Triple(0, "", ByteArray(0))
     }
+
+    /** POST to JOEL on the PC; returns (status, content type, body bytes). Status 0 = no connection. */
+    private fun postBytes(path: String, json: String, timeoutMs: Int) =
+        send("POST", path, json.toByteArray(Charsets.UTF_8), timeoutMs)
 
     /** JOEL's PC moved to a new address (routers hand those out): look for it on this Wi-Fi network. First only
      *  JOEL's public icon is asked for, so the key is only sent to computers that really run JOEL. Answers with
@@ -218,7 +241,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     fun rediscover(id: Int) {
         pool.execute {
             val found = try { findJoel() } catch (e: Exception) { null }
-            if (found != null) prefs.edit().putString("base", found).apply()
+            if (found != null) prefs.edit().putString("base", found).putString("active", found).apply()
             js("window.JOEL && JOEL._found($id,${JSONObject.quote(found ?: "")})")
         }
     }
