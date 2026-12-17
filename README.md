@@ -12,11 +12,6 @@ to JOEL over your home Wi-Fi and gives you:
 - **Chat:** the whole conversation, typed or spoken, with quick buttons.
 - **Today:** weather, focus mode (25, 50 or 90 minutes), reminders and timers with live countdowns.
 - **Habits:** streak rings. Tap one to log it for today.
-- **Neural:** the HUD's neural activity graph. Spikes fly from the core to a node (WEATHER, MUSIC, TIME…) when JOEL
-  wakes, thinks or speaks, when you talk to the phone and when you press buttons in the app. If the PC sends the
-  names of the tools JOEL runs (`tools` in `/api/state`), those light up their nodes too. Tap a node to poke it, tap
-  the core to pulse everything, drag nodes around. Layout (ring, orbit, web, stars), colours, speed, size, trails,
-  cascades and which nodes show are set on the same tab and saved on the phone.
 - **Remote:** media keys, lock, screenshot, briefing, stop talking, mini HUD, desk clock, and the PC's microphone,
   voice and camera switches.
 
@@ -90,7 +85,7 @@ own key, every GitHub build gets a new throwaway key, and people would have to u
 
 | File | What it does |
 |---|---|
-| `app/src/main/assets/index.html` | The whole interface: the reactor and neural activity graph (same drawing code as JOEL's `hud_web/index.html`), chat, today, habits, remote, pairing and settings. Edit it like any web page. |
+| `app/src/main/assets/index.html` | The whole interface: the reactor (same drawing code as JOEL's `hud_web/index.html`), chat, today, habits, remote, pairing and settings. Edit it like any web page. |
 | `app/src/main/java/.../MainActivity.kt` | One full-screen WebView that shows the page, draws behind the system bars, and handles the back button. |
 | `app/src/main/java/.../JoelBridge.kt` | What the page can ask the phone to do: talk to the PC (always with the key, only to the paired address), scan the QR code, use the microphone and speech recognition, speak, and vibrate. |
 | `app/src/main/res/` | App icon (the reactor), theme, and the network setting that allows plain HTTP to the PC on your home network. |
