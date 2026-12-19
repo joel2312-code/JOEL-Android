@@ -122,6 +122,24 @@ h2 small{margin-left:auto;font:500 11px var(--mono);letter-spacing:.06em;color:v
 .key.big{background:rgba(var(--a),.14);border-color:rgba(var(--a),.35)}.key.big svg{color:var(--accent)}
 .key.flash{background:rgba(var(--a),.3)}
 .hint{color:var(--faint);font-size:12px;text-align:center;margin:14px 0 4px}
+/* ---------- app dock (remote) */
+h2 .edit{margin-left:auto;font:600 11px var(--sans);letter-spacing:.12em;color:var(--accent);padding:2px 4px}
+.dock{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px}
+.app{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);min-width:0}
+.app .tile{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;color:#fff;font:700 22px var(--sans);box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .1s}
+.app .tile svg{width:28px;height:28px}
+.app span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app:active .tile{transform:scale(.92)}.app.flash .tile{box-shadow:0 0 0 3px rgba(var(--a),.6)}
+.app.plus .tile{background:rgba(255,255,255,.05);border:1.5px dashed var(--line);color:var(--faint);box-shadow:none;font-weight:400;font-size:28px}
+.dockedit .row .tile{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:#fff;font:700 16px var(--sans);flex:none}
+.dockedit .row .tile svg{width:21px;height:21px}
+.mv{width:32px;height:32px;border-radius:50%;color:var(--muted);font-size:16px;flex:none}.mv:disabled{opacity:.25}.mv:active{background:rgba(255,255,255,.06)}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.presets .chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px 6px 6px}
+.presets .chip i{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:#fff;font:700 11px var(--sans);font-style:normal}
+.presets .chip i svg{width:13px;height:13px}
+.field{width:100%;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);padding:0 14px;outline:none;font-size:15px;margin-top:8px}
+.field:focus{border-color:rgba(var(--a),.55)}
 .brain{width:100%;text-align:left}.brain .chk{width:22px;color:var(--accent);font-weight:700;flex:none}
 .brain .tx span{text-transform:none}.brain.on .tx b{color:var(--accent)}
 
@@ -219,6 +237,8 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
     <p class="hint">Tap a ring to log it for today. Miss a day and the streak starts again.</p>
   </section>
   <section class="view" id="remote">
+    <h2>APPS<button class="edit" id="dockEdit">EDIT</button></h2>
+    <div class="card dock" id="dock"></div>
     <h2>MEDIA</h2>
     <div class="grid" id="media"></div>
     <h2>PC</h2>
@@ -270,6 +290,17 @@ body.offline .conn .dot{background:var(--danger);box-shadow:0 0 10px var(--dange
   <p class="hint">At home, JOEL turns phone access on by itself when he starts, so the app just connects. On another network, click <b>Show QR</b> in the HUD. You only need to scan again if the app says the key changed.</p>
   <div class="ver" id="ver"></div>
 </div></div>
+<!-- customise the app dock -->
+<div class="sheet" id="docksheet"><div class="panel">
+  <h3>APP DOCK<button id="closeDock">×</button></h3>
+  <div class="card dockedit" id="dockList"></div>
+  <div class="lbl">Add an app<span>Tap one to put it on the dock.</span></div>
+  <div class="presets" id="dockPresets"></div>
+  <div class="lbl">Or add your own<span>Any app on your PC or a website. JOEL opens it like you'd asked him to.</span></div>
+  <input class="field" id="dockName" placeholder="Name, e.g. Discord" maxlength="24" autocapitalize="words" enterkeyhint="next">
+  <input class="field" id="dockCmd" placeholder="What to tell JOEL (optional), e.g. open discord" maxlength="200" enterkeyhint="done">
+  <div class="btns"><button class="cta" id="dockAdd">Add to dock</button><button class="cta ghost" id="dockReset">Reset to the default apps</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -300,6 +331,7 @@ JOEL.insets = (top, bottom, ime) => {
 JOEL.paused = p => { const was = paused; paused = p; if (p) { if (phoneMic) { N.stopListening(); phoneMic = false; document.body.classList.remove("phonemic"); $("heard").textContent = ""; } } else if (was) { last = performance.now(); seenTail = null; refresh(); watch(); requestAnimationFrame(frame); } };   // replies missed while away aren't read out
 JOEL.back = () => {   // Android back button: close a sheet, then go back to the reactor, then leave the app
   if ($("settings").classList.contains("on")) { $("settings").classList.remove("on"); return true; }
+  if ($("docksheet").classList.contains("on")) { $("docksheet").classList.remove("on"); return true; }
   if ($("pair").classList.contains("on") && paired()) { $("pair").classList.remove("on"); return true; }
   if (!$("home").classList.contains("on") && !$("pair").classList.contains("on")) { showView("home"); return true; }
   return false;
@@ -454,6 +486,89 @@ function renderToggles() {
   $("toggles").innerHTML = rows.map(([k, l, d]) => `<div class="row"><div class="tx"><b>${l}</b><span>${d.toUpperCase()}</span></div><button class="switch${(k === "camera" ? S.info[k] === true : S.info[k] !== false) ? " on" : ""}" data-k="${k}"></button></div>`).join("");
   $("toggles").querySelectorAll(".switch").forEach(b => b.onclick = () => { const k = b.dataset.k, on = !b.classList.contains("on"); b.classList.toggle("on", on); S.info[k] = on; act(k, on, `${k[0].toUpperCase() + k.slice(1)} ${on ? "on" : "off"}`); });
 }
+
+// ------------------------------------------------------------------ app dock: apps JOEL opens on the PC, your choice and order
+// Each app is { id, name, cmd } plus a colour and a glyph. Tapping one sends cmd to JOEL like a typed command, so
+// "open youtube" opens the site and "open spotify" starts the Spotify app (see _quick_open in JOEL's joel.py).
+const G = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+  twitch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M5 3h15v10l-5 5h-4l-3 3v-3H4V6zM11 8v4M16 8v4"/></svg>',
+  waves: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 9c4-1.5 8.5-1 12 1M7 12.5c3.3-1 6.7-.6 9.5 .8M8 16c2.5-.7 5-.4 7 .6"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 20 12z"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>'
+};
+const APPS = [
+  ["youtube", "YouTube", "open youtube", "#ff0033", "play"], ["twitch", "Twitch", "open twitch", "#9146ff", "twitch"],
+  ["spotify", "Spotify", "open spotify", "#1db954", "waves"], ["netflix", "Netflix", "open netflix", "#e50914", "N"],
+  ["discord", "Discord", "open discord", "#5865f2", "chat"], ["chrome", "Chrome", "open chrome", "#1a73e8", "globe"],
+  ["whatsapp", "WhatsApp", "open whatsapp web", "#25d366", "chat"], ["gmail", "Gmail", "open gmail", "#ea4335", "M"],
+  ["reddit", "Reddit", "open reddit", "#ff4500", "r"], ["tiktok", "TikTok", "open tiktok", "#111111", "♪"],
+  ["instagram", "Instagram", "open instagram", "#d62976", "◎"], ["x", "X", "open twitter", "#111111", "X"],
+  ["prime", "Prime Video", "open prime video", "#00a8e1", "P"], ["steam", "Steam", "open steam", "#1b2838", "S"],
+  ["vscode", "VS Code", "open visual studio code", "#007acc", "‹›"], ["chatgpt", "ChatGPT", "open chatgpt", "#10a37f", "G"]
+].map(([id, name, cmd, color, glyph]) => ({ id, name, cmd, color, glyph }));
+const DOCK_DEFAULT = ["youtube", "twitch", "spotify", "netflix", "discord", "chrome", "whatsapp", "gmail"];
+const DOCK_MAX = 16;
+const MINE = ["#9b8aff", "#ff7a59", "#2bb3a3", "#e0a83a", "#d95fa0", "#4f8ef7"];
+let dock = loadDock();
+
+function loadDock() {
+  try {
+    const saved = JSON.parse(pref("dock", "null"));
+    if (Array.isArray(saved)) return saved.filter(a => a && typeof a.name === "string" && typeof a.cmd === "string" && a.name.trim() && a.cmd.trim())
+      .slice(0, DOCK_MAX).map(a => ({ id: String(a.id || ""), name: a.name.slice(0, 24), cmd: a.cmd.slice(0, 200) }));
+  } catch (e) {}
+  return DOCK_DEFAULT.map(id => { const a = APPS.find(p => p.id === id); return { id, name: a.name, cmd: a.cmd }; });
+}
+function saveDock() { setPref("dock", JSON.stringify(dock)); renderDock(); renderDockEdit(); }
+function looks(a) {   // colour and glyph: a known app's own, otherwise one picked from the name
+  const p = APPS.find(x => x.id === a.id);
+  if (p) return p;
+  let h = 0; for (const c of a.name) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return { color: MINE[h % MINE.length], glyph: [...a.name.trim()][0].toUpperCase() };
+}
+function tile(a) { const l = looks(a); return `<span class="tile" style="background:${l.color}">${G[l.glyph] || esc(l.glyph)}</span>`; }
+function renderDock() {
+  $("dock").innerHTML = dock.map((a, i) => `<button class="app" data-i="${i}">${tile(a)}<span>${esc(a.name)}</span></button>`).join("")
+    + (dock.length < DOCK_MAX ? `<button class="app plus" id="dockPlus"><span class="tile">+</span><span>Add</span></button>` : "");
+  $("dock").querySelectorAll(".app[data-i]").forEach(b => b.onclick = async () => {
+    const a = dock[+b.dataset.i]; if (!a) return;
+    b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 220); buzz();
+    toast((await post("/api/command", { text: a.cmd })) ? `Opening ${a.name} on your PC` : "Couldn't reach JOEL");
+  });
+  if ($("dockPlus")) $("dockPlus").onclick = openDockEdit;
+}
+function renderDockEdit() {
+  $("dockList").innerHTML = dock.length ? dock.map((a, i) => `<div class="row">${tile(a)}<div class="tx"><b>${esc(a.name)}</b><span>${esc(a.cmd.toUpperCase())}</span></div>
+    <button class="mv" data-m="-1" data-i="${i}"${i ? "" : " disabled"} title="Move up">↑</button><button class="mv" data-m="1" data-i="${i}"${i < dock.length - 1 ? "" : " disabled"} title="Move down">↓</button>
+    <button class="x" data-i="${i}" title="Remove">×</button></div>`).join("") : `<p class="hint">The dock is empty. Add an app below.</p>`;
+  $("dockList").querySelectorAll(".mv").forEach(b => b.onclick = () => { const i = +b.dataset.i, j = i + +b.dataset.m; [dock[i], dock[j]] = [dock[j], dock[i]]; buzz(); saveDock(); });
+  $("dockList").querySelectorAll(".x").forEach(b => b.onclick = () => { dock.splice(+b.dataset.i, 1); buzz(); saveDock(); });
+  const free = APPS.filter(p => !dock.some(a => a.id === p.id));
+  $("dockPresets").innerHTML = free.length ? free.map(p => `<button class="chip" data-id="${p.id}"><i style="background:${p.color}">${G[p.glyph] || esc(p.glyph)}</i>${esc(p.name)}</button>`).join("")
+    : `<span class="hint" style="margin:0">They're all on the dock.</span>`;
+  $("dockPresets").querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    if (dock.length >= DOCK_MAX) { toast(`The dock holds ${DOCK_MAX} apps. Remove one first.`); return; }
+    const p = APPS.find(x => x.id === b.dataset.id); dock.push({ id: p.id, name: p.name, cmd: p.cmd }); buzz(); saveDock(); toast(`${p.name} added`);
+  });
+}
+function openDockEdit() { renderDockEdit(); $("dockName").value = ""; $("dockCmd").value = ""; $("docksheet").classList.add("on"); }
+function addOwnApp() {
+  const name = $("dockName").value.trim().replace(/\s+/g, " ").slice(0, 24);
+  if (!name) { toast("Give the app a name first"); $("dockName").focus(); return; }
+  if (dock.length >= DOCK_MAX) { toast(`The dock holds ${DOCK_MAX} apps. Remove one first.`); return; }
+  const cmd = $("dockCmd").value.trim().replace(/\s+/g, " ").slice(0, 200) || "open " + name.toLowerCase();
+  dock.push({ id: "my-" + Date.now().toString(36), name, cmd }); $("dockName").value = ""; $("dockCmd").value = "";
+  buzz(); saveDock(); toast(`${name} added`);
+}
+$("dockEdit").onclick = openDockEdit;
+$("closeDock").onclick = () => $("docksheet").classList.remove("on");
+$("docksheet").onclick = e => { if (e.target.id === "docksheet") $("docksheet").classList.remove("on"); };
+$("dockAdd").onclick = addOwnApp;
+$("dockName").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("dockCmd").focus(); } };
+$("dockCmd").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addOwnApp(); } };
+$("dockReset").onclick = () => { dock = DOCK_DEFAULT.map(id => { const a = APPS.find(p => p.id === id); return { id, name: a.name, cmd: a.cmd }; }); buzz(); saveDock(); toast("Dock reset"); };
+renderDock();
 
 // ------------------------------------------------------------------ brain (which AI JOEL thinks with)
 let lastBrain = "";

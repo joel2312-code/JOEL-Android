@@ -12,6 +12,9 @@ to JOEL over your home Wi-Fi and gives you:
 - **Chat:** the whole conversation, typed or spoken, with quick buttons.
 - **Today:** weather, focus mode (25, 50 or 90 minutes), reminders and timers with live countdowns.
 - **Habits:** streak rings. Tap one to log it for today.
+- **App dock:** one tap opens YouTube, Twitch, Spotify, Netflix and more on your PC. Tap **EDIT** on the Remote
+  screen to add, remove or reorder apps, or add your own (any app on the PC or a website, or anything you'd say
+  to JOEL). The dock is saved on the phone.
 - **Remote:** media keys, lock, screenshot, briefing, stop talking, mini HUD, desk clock, and the PC's microphone,
   voice and camera switches.
 
