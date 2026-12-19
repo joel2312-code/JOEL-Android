@@ -88,7 +88,7 @@ own key, every GitHub build gets a new throwaway key, and people would have to u
 | `app/src/main/assets/index.html` | The whole interface: the reactor (same drawing code as JOEL's `hud_web/index.html`), chat, today, habits, remote, pairing and settings. Edit it like any web page. |
 | `app/src/main/java/.../MainActivity.kt` | One full-screen WebView that shows the page, draws behind the system bars, and handles the back button. |
 | `app/src/main/java/.../JoelBridge.kt` | What the page can ask the phone to do: talk to the PC (always with the key, only to the paired address), scan the QR code, use the microphone and speech recognition, speak, and vibrate. |
-| `app/src/main/res/` | App icon (the reactor), theme, and the network setting that allows plain HTTP to the PC on your home network. |
+| `app/src/main/res/` | App icon (JOEL's ring-and-dot logo), theme, and the network setting that allows plain HTTP to the PC on your home network. |
 
 The app needs Android 8.0 or newer. It asks for the microphone only the first time you tap TALK. The QR scanner
 is Google's, so the app never needs camera permission.
