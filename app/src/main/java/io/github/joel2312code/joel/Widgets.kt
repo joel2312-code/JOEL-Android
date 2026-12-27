@@ -95,6 +95,11 @@ object Widgets {
         "pc" to PcWidget::class.java, "panel" to PanelWidget::class.java,
         "neural" to NeuralWidget::class.java
     )
+    private val SPARKS = mapOf(
+        "slow" to listOf(R.layout.widget_spark_slow1, R.layout.widget_spark_slow2, R.layout.widget_spark_slow3),
+        "normal" to listOf(R.layout.widget_spark_normal1, R.layout.widget_spark_normal2, R.layout.widget_spark_normal3),
+        "fast" to listOf(R.layout.widget_spark_fast1, R.layout.widget_spark_fast2, R.layout.widget_spark_fast3)
+    )
     private val pool = Executors.newSingleThreadExecutor()
     private const val FRESH = 40 * 60 * 1000L                    // after this long without news, the PC counts as off
 
@@ -365,10 +370,11 @@ object Widgets {
             val tall = (height - 24 - if (foot) 16 else 0).coerceAtLeast(60)
             views.setImageViewBitmap(R.id.w_graph, graph.picture(wide, tall))
             views.removeAllViews(R.id.w_sparks)
-            if (moving) for (frame in graph.sparks(wide, tall)) {
-                val one = RemoteViews(context.packageName, R.layout.widget_frame)
-                one.setImageViewBitmap(R.id.w_frame, frame)
-                views.addView(R.id.w_sparks, one)
+            if (moving) graph.sparks(wide, tall).forEachIndexed { group, pictures ->
+                val flow = RemoteViews(context.packageName, SPARKS.getValue(graph.pace)[group])
+                for (one in pictures) flow.addView(R.id.w_flow, RemoteViews(context.packageName, R.layout.widget_frame)
+                    .apply { setImageViewBitmap(R.id.w_frame, one) })
+                views.addView(R.id.w_sparks, flow)
             }
             if (noteText.isEmpty() && online && !focused) line(R.id.w_status, "IDLE", accent)
             line(R.id.w_last, graph.last?.let { (node, at) -> "$node · ${DateFormat.getTimeFormat(context).format(Date(at))}" }.orEmpty(), faint)
