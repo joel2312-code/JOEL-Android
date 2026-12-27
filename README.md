@@ -15,6 +15,7 @@ to JOEL over your home Wi-Fi and gives you:
 - **App dock:** one tap opens YouTube, Twitch, Spotify, Netflix and more on your PC. Tap **EDIT** on the Remote
   screen to add, remove or reorder apps, or add your own (any app on the PC or a website, or anything you'd say
   to JOEL). The dock is saved on the phone.
+- **Neural:** the neural activity graph from the HUD, with all its settings, shared with the PC and the Neural widget.
 - **Remote:** media keys, lock, screenshot, briefing, stop talking, mini HUD, desk clock, and the PC's microphone,
   voice and camera switches.
 
@@ -26,7 +27,7 @@ QR code.
 
 ## Widgets
 
-Hold an empty spot on the home screen, choose **Widgets**, and look for JOEL. There are five, and you can add each
+Hold an empty spot on the home screen, choose **Widgets**, and look for JOEL. There are six, and you can add each
 one as often as you like:
 
 | Widget | What it shows |
@@ -35,14 +36,22 @@ one as often as you like:
 | **Today** | The weather and your next reminders |
 | **Controls** | Play / pause, next, lock the PC, focus mode and talk |
 | **PC status** | Whether the PC is on, its CPU and battery |
+| **Neural** | JOEL's neural graph: the parts of JOEL used lately glow, and sparks run to them |
 | **Panel** | All of it together |
 
 Every widget can be resized and has its own settings (hold it, then tap the pencil or settings icon): dark, see-through or light, what
 a tap on the reactor does, and the city for the weather.
 
+The reactor's rings turn (Android 12 and newer) and the neural graph sparks; you can switch that off in the widget's settings.
+
+**The neural graph has one look everywhere.** Change its layout, colours, nodes and more on the app's **Neural** screen:
+the widget and JOEL's HUD on the PC follow, and changes in the HUD come back to the phone. If the PC is off, it gets
+your changes the next time the app reaches it. (The PC needs a JOEL version that knows about this.)
+
 **They keep working when the PC is off.** The weather then comes straight from [Open-Meteo](https://open-meteo.com)
 (only your city is sent), reminders are the last ones JOEL sent, the battery is the phone's, and play / next control
-the music on the phone. Locking the PC, focus mode and getting answers from JOEL need the PC. Android refreshes
+the music on the phone. Focus switches the phone's own Do Not Disturb (Android asks you to allow that once). In the app,
+JOEL can still tell you the weather, time, date, reminders and battery. Locking the PC and everything else needs the PC. Android refreshes
 widgets about every 30 minutes; tap Today or PC status to refresh them now.
 
 ## Install it on a phone
