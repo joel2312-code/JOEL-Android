@@ -30,8 +30,9 @@ QR code.
 2. Tap it. Android asks you to allow **Install unknown apps** for your browser. Allow it, then tap **Install**.
    (Play Protect may warn you that it doesn't know the app. Tap **More details › Install anyway**.)
 3. Start JOEL on your PC and click **Show QR** in the HUD.
-4. Open JOEL on the phone, tap **Scan QR code** and point it at the screen. If the phone has no Google Play
-   services, copy the link under the QR code and paste it instead.
+4. Open JOEL on the phone, tap **Scan QR code** and point it at the screen. On many phones the normal camera works
+   too: the code is a `joel://` link, so it opens this app and never a web page. If the phone has no Google Play
+   services, paste the address under the QR code instead.
 
 The phone has to be on the same Wi-Fi as the PC. After you've paired once, JOEL turns phone access on by itself
 whenever he starts on that network, so the app just connects (`COMPANION_AUTOSTART` in JOEL's config.py). If the

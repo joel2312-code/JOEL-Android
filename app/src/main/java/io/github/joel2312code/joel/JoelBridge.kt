@@ -1,6 +1,7 @@
 package io.github.joel2312code.joel
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,6 +28,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.URL
 import java.net.URLEncoder
@@ -42,6 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * - request(): talks to companion.py on the PC (the same /api/state, /api/command and /api/action the phone
  *   web page uses), always adding the pairing key. Only the PC address saved when pairing is ever contacted.
  * - scan() / pair() / forget(): pairing with the QR code from JOEL's HUD (Show QR).
+ * - openLink(): pairing when the QR code was scanned with the phone's own camera (a joel:// link).
  * - listen(): the phone's speech recognition, so you can talk to JOEL from the phone.
  * - speak(): reads replies in JOEL's own voice, made by JOEL on the PC (/api/voice, the same British male neural
  *   voice he uses there). If the PC can't make it, the phone's built-in British male voice is used instead.
@@ -63,6 +66,8 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     private var ttsReady = false
     private var pendingSpeech: String? = null
     private var utterance = 0
+    private var pageReady = false              // both only touched on the main thread
+    private var pendingLink: String? = null    // a joel:// link that arrived before the page had loaded
     private val voiceQueue = Executors.newSingleThreadExecutor()   // replies are spoken one after another
     private val speechGeneration = AtomicInteger()                  // bumped by stopSpeaking() to drop queued replies
     @Volatile private var player: MediaPlayer? = null
@@ -78,7 +83,13 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     // ------------------------------------------------------------------ page lifecycle
 
     @JavascriptInterface
-    fun ready() = activity.requestInsets()
+    fun ready() {
+        activity.requestInsets()
+        main.post {
+            pageReady = true
+            pendingLink?.let { pendingLink = null; openLink(it) }
+        }
+    }
 
     @JavascriptInterface
     fun version(): String = try {
@@ -107,15 +118,45 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     fun pair(link: String): String {
         val uri = try { Uri.parse(link.trim()) } catch (e: Exception) { null }
             ?: return "That isn't a link."
-        if (uri.scheme != "http" && uri.scheme != "https") return "That isn't JOEL's link. It starts with http://"
+        // the QR code says joel:// (so the camera opens this app, not a browser); the address itself is plain HTTP
+        val scheme = if (uri.scheme == "joel") "http" else uri.scheme
+        if (scheme != "http" && scheme != "https") return "That isn't JOEL's link. Use the QR code or address from JOEL's HUD (Show QR)."
         val host = uri.host
         if (host.isNullOrEmpty()) return "That link has no address in it."
         val code = uri.getQueryParameter("code")
         if (code.isNullOrEmpty()) return "That link has no key in it. Use the QR code from JOEL's HUD (Show QR)."
         val port = if (uri.port > 0) ":${uri.port}" else ""
         val hostPart = if (host.contains(':')) "[$host]" else host   // IPv6
-        prefs.edit().putString("base", "${uri.scheme}://$hostPart$port").putString("code", code).apply()
+        prefs.edit().putString("base", "$scheme://$hostPart$port").putString("code", code).apply()
         return ""
+    }
+
+    /** A joel:// link opened from outside the app. Any web page can open one too, so it may only point at a computer
+     *  on the home network, and switching to a different computer needs a tap first. */
+    fun openLink(link: String) {
+        if (!pageReady) { pendingLink = link; return }
+        val uri = Uri.parse(link)
+        val host = uri.host ?: ""
+        if (!isHomeAddress(host)) {
+            call("_linked", "That link doesn't point to a computer on your home network, so I ignored it.")
+            return
+        }
+        val saved = Uri.parse(prefs.getString("base", "") ?: "")
+        if (saved.host == host && saved.port == uri.port) {   // same computer, new key
+            call("_linked", pair(link))
+            return
+        }
+        AlertDialog.Builder(activity)
+            .setTitle("Connect to JOEL?")
+            .setMessage("Connect this phone to the computer at $host? Only continue if you just scanned the QR code on your own PC.")
+            .setPositiveButton("Connect") { _, _ -> call("_linked", pair(link)) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun isHomeAddress(host: String): Boolean {
+        if (!Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host)) return false   // numbers only, so nothing is looked up
+        return try { InetAddress.getByName(host).isSiteLocalAddress } catch (e: Exception) { false }
     }
 
     @JavascriptInterface

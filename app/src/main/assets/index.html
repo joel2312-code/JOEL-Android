@@ -710,6 +710,7 @@ async function afterPair(err) {
   else { problem(r); $("perr").textContent = $("bannertext").textContent; }
 }
 JOEL._scanned = err => afterPair(err);
+JOEL._linked = err => { openPair(false); afterPair(err); };   // the QR code was scanned with the phone's camera
 $("scanBtn").onclick = () => { $("perr").textContent = ""; N.scan(); };
 $("pasteBtn").onclick = () => afterPair(N.pair($("pasteIn").value));
 $("pasteIn").onkeydown = e => { if (e.key === "Enter") $("pasteBtn").click(); };
