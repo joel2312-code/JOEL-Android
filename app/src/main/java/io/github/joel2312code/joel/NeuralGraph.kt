@@ -3,6 +3,7 @@ package io.github.joel2312code.joel
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -179,47 +180,59 @@ class NeuralGraph(look: String, state: JSONObject, private val accent: Int, priv
         return picture
     }
 
-    /** A short loop of sparks running from the core: always to what JOEL used lately, now and then to the others. */
-    fun sparks(wide: Int, tall: Int): List<Bitmap> {
-        val p = places(wide, tall, 320)
-        val u = p.unit
+    /** How fast the sparks go: "slow", "normal" or "fast" (there's a layout with its own animation for each). */
+    val pace: String = number("speed", 0.3, 3.0).let { if (it < 0.75f) "slow" else if (it > 1.5f) "fast" else "normal" }
+
+    /**
+     * Pictures of sparks that have just reached their nodes, in groups that run at slightly different speeds. The home
+     * screen grows each picture from the middle, which carries its sparks from the core to their nodes as smoothly as
+     * the screen can draw. Nodes JOEL used lately get a spark in every picture, the others now and then.
+     */
+    fun sparks(wide: Int, tall: Int): List<List<Bitmap>> {
+        val p = places(wide, tall, 440)
         val dice = Random(System.currentTimeMillis() / 60_000)
-        val idle = (4 * number("ambient", 0.0, 3.0) * if (online) 1f else 0.5f).roundToInt()
-        val targets = shown.filter { (glow[it] ?: 0f) >= 0.6f }.take(6) + shown.shuffled(dice).take(idle)
-        val runs = if (number("speed", 0.3, 3.0) > 1.5f) 2 else 1          // sparks per loop: whole numbers, so it loops cleanly
-        val starts = targets.map { dice.nextFloat() }
-        val trails = flag("trails", false)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        return (0 until FRAMES).map { frame ->
-            val picture = Bitmap.createBitmap(p.width, p.height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(picture)
-            targets.forEachIndexed { i, node ->
-                val time = (frame / FRAMES.toFloat() * runs + starts[i]) % 1f
-                val ease = 1 - (1 - time) * (1 - time)
-                val to = p.at[node]!!
-                val x = p.cx + (to[0] - p.cx) * ease
-                val y = p.cy + (to[1] - p.cy) * ease
-                val strong = if ((glow[node] ?: 0f) >= 0.6f) 1f else 0.65f
-                val c = colour(node)
-                val back = if (trails) (ease - 0.35f).coerceAtLeast(0f) else 0f
-                paint.style = Paint.Style.STROKE
-                paint.strokeCap = Paint.Cap.ROUND
-                paint.strokeWidth = (if (trails) 2f else 1f) * u
-                paint.color = fade(c, (if (trails) 0.6f else 0.35f) * strong)
-                canvas.drawLine(p.cx + (to[0] - p.cx) * back, p.cy + (to[1] - p.cy) * back, x, y, paint)
-                paint.style = Paint.Style.FILL
-                val r = 5.5f * u * strong
-                paint.color = Color.BLACK
-                paint.shader = RadialGradient(x, y, r, fade(c, 1f), fade(c, 0f), Shader.TileMode.CLAMP)
-                canvas.drawCircle(x, y, r, paint)
-                paint.shader = null
-            }
-            picture
+        val busy = shown.filter { (glow[it] ?: 0f) >= 0.6f }.take(6)
+        val idle = shown - busy.toSet()
+        val extra = (number("ambient", 0.0, 3.0) * if (online) 1.4f else 0.8f).roundToInt()
+        return (0 until GROUPS).mapNotNull { group ->
+            val always = busy.filterIndexed { i, _ -> i % GROUPS == group }
+            if (always.isEmpty() && extra == 0) null
+            else (0 until 2).map { sparkPicture(p, always + idle.shuffled(dice).take(extra)) }
         }
     }
 
+    private fun sparkPicture(p: Places, nodes: List<String>): Bitmap {
+        val picture = Bitmap.createBitmap(p.width, p.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(picture)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val u = p.unit
+        val trails = flag("trails", false)
+        for (node in nodes) {
+            val (x, y) = p.at[node]!!
+            val c = colour(node)
+            val strong = if ((glow[node] ?: 0f) >= 0.6f) 1f else 0.7f
+            val from = if (trails) 0.55f else 0f                 // a comet's tail, or a thin line from the core
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = (if (trails) 2.4f else 1.1f) * u
+            val x0 = p.cx + (x - p.cx) * from
+            val y0 = p.cy + (y - p.cy) * from
+            paint.color = Color.BLACK
+            paint.shader = LinearGradient(x0, y0, x, y, fade(c, 0f), fade(c, (if (trails) 0.8f else 0.45f) * strong), Shader.TileMode.CLAMP)
+            canvas.drawLine(x0, y0, x, y, paint)
+            paint.style = Paint.Style.FILL
+            val r = 6.5f * u * strong
+            paint.shader = RadialGradient(x, y, r, intArrayOf(Color.argb(if (online) 235 else 150, 255, 255, 255), fade(c, 1f), fade(c, 0f)),
+                floatArrayOf(0f, 0.3f, 1f), Shader.TileMode.CLAMP)
+            if (light) paint.shader = RadialGradient(x, y, r, fade(c, 1f), fade(c, 0f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(x, y, r, paint)
+            paint.shader = null
+        }
+        return picture
+    }
+
     private companion object {
-        const val FRAMES = 12
+        const val GROUPS = 3
         val NODES = listOf("WEATHER", "SEARCH", "READ", "BROWSER", "VISION", "APPS", "SYSTEM", "MUSIC",
             "CALENDAR", "MAIL", "VOICE", "TIME", "MEMORY", "WAKE", "KEYS", "EARS")
         // which node a tool belongs to: the same list as TOOL_NODES in assets/index.html
