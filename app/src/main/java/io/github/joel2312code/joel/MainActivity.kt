@@ -2,6 +2,7 @@ package io.github.joel2312code.joel
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -50,6 +51,20 @@ class MainActivity : Activity() {
         setContentView(web)
         web.setOnApplyWindowInsetsListener { v, insets -> sendInsets(insets); v.onApplyWindowInsets(insets); insets }
         web.loadUrl("file:///android_asset/index.html")
+        if (savedInstanceState == null) openLinkFrom(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openLinkFrom(intent)
+    }
+
+    /** JOEL's QR code was scanned with the phone's camera (a joel:// link). Reopening the app from the recent-apps
+     *  screen delivers the old link again, so that one is skipped. */
+    private fun openLinkFrom(intent: Intent?) {
+        if (intent == null || intent.action != Intent.ACTION_VIEW) return
+        if (0 != intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) return
+        intent.dataString?.let { bridge.openLink(it) }
     }
 
     /** Draw behind the status and navigation bars; the page pads itself using the sizes we send it. */
