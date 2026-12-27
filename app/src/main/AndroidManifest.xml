@@ -6,6 +6,8 @@
     <!-- Only used while you hold the TALK button; asked for the first time you tap it -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only if you allow it: the focus button switches the phone's Do Not Disturb while the PC is off -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- Android 11+: let the app find the phone's speech recognition and text-to-speech services -->
     <queries>
@@ -74,6 +76,12 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pc" />
+        </receiver>
+        <receiver android:name=".NeuralWidget" android:exported="false" android:label="@string/widget_neural">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_neural" />
         </receiver>
         <receiver android:name=".PanelWidget" android:exported="false" android:label="@string/widget_panel">
             <intent-filter>

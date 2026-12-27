@@ -25,6 +25,7 @@ class WidgetConfigActivity : Activity() {
     private var kind = "panel"
     private var look = "dark"
     private var tap = "app"
+    private var moving = true
     private lateinit var preview: FrameLayout
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -38,6 +39,8 @@ class WidgetConfigActivity : Activity() {
         val saved = Widgets.store(this)
         look = savedInstanceState?.getString("look") ?: saved.getString("look$id", "dark")!!
         tap = savedInstanceState?.getString("tap") ?: saved.getString("tap$id", "app")!!
+
+        moving = savedInstanceState?.getBoolean("moving") ?: !saved.getBoolean("still$id", false)
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -57,11 +60,16 @@ class WidgetConfigActivity : Activity() {
             page.addView(choices(listOf("app" to "Open the JOEL app", "talk" to "Open the app and start listening",
                 "listen" to "Make the PC listen", "refresh" to "Refresh the widget"), tap) { tap = it })
         }
+        if (kind == "neural") page.addView(note("Change the nodes, layout and colours in the JOEL app, on the Neural screen. The PC follows."))
+        if (kind == "neural" || kind == "reactor" || kind == "panel") {
+            page.addView(heading("Movement"))
+            page.addView(choices(listOf("yes" to "Animated", "no" to "Still (saves a little battery)"), if (moving) "yes" else "no") { moving = it == "yes"; draw() })
+        }
         var city: EditText? = null
         if (kind == "today" || kind == "panel") {
             page.addView(heading("City for the weather"))
             city = EditText(this).apply {
-                setText(saved.getString("city", ""))
+                setText(Widgets.city(this@WidgetConfigActivity))
                 hint = "Dubai"
                 setSingleLine()
                 setTextColor(Color.WHITE)
@@ -89,19 +97,20 @@ class WidgetConfigActivity : Activity() {
         super.onSaveInstanceState(outState)
         outState.putString("look", look)
         outState.putString("tap", tap)
+        outState.putBoolean("moving", moving)
     }
 
     /** The real widget, drawn the same way the home screen does it. */
     private fun draw() {
         val (width, height) = when (kind) { "reactor", "today", "pc" -> 170 to 170; "controls" -> 300 to 68; else -> 320 to 228 }
         preview.removeAllViews()
-        val widget: View = Widgets.build(applicationContext, kind, look, tap, width, height).apply(applicationContext, preview)
+        val widget: View = Widgets.build(applicationContext, kind, look, tap, width, height, moving).apply(applicationContext, preview)
         preview.addView(widget, FrameLayout.LayoutParams(if (width > 200) ViewGroup.LayoutParams.MATCH_PARENT else dp(width), dp(height), Gravity.CENTER))
     }
 
     private fun save(city: String?) {
         val saved = Widgets.store(this)
-        val edit = saved.edit().putString("look$id", look).putString("tap$id", tap)
+        val edit = saved.edit().putString("look$id", look).putString("tap$id", tap).putBoolean("still$id", !moving)
         if (!city.isNullOrEmpty() && city != saved.getString("city", "")) {
             edit.putString("city", city).putBoolean("ownCity", true).putLong("weatherAt", 0)
         }
@@ -118,6 +127,13 @@ class WidgetConfigActivity : Activity() {
         textSize = 14f
         setTextColor(Color.parseColor("#9B8AFF"))
         setPadding(0, dp(20), 0, dp(4))
+    }
+
+    private fun note(words: String) = TextView(this).apply {
+        text = words
+        textSize = 14f
+        setTextColor(Color.parseColor("#B3FFFFFF"))
+        setPadding(0, dp(16), 0, 0)
     }
 
     private fun choices(options: List<Pair<String, String>>, chosen: String, pick: (String) -> Unit) = RadioGroup(this).apply {

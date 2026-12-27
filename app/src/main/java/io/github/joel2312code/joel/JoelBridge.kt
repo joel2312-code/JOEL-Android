@@ -67,7 +67,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     private var pendingSpeech: String? = null
     private var utterance = 0
     private var pageReady = false              // both only touched on the main thread
-    private var pendingTalk = false            // a widget asked to talk before the page had loaded
+    private var pendingPage: String? = null    // where a widget wants to go, if the page hasn't loaded yet
     private var pendingLink: String? = null    // a joel:// link that arrived before the page had loaded
     private val voiceQueue = Executors.newSingleThreadExecutor()   // replies are spoken one after another
     private val speechGeneration = AtomicInteger()                  // bumped by stopSpeaking() to drop queued replies
@@ -89,13 +89,39 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         main.post {
             pageReady = true
             pendingLink?.let { pendingLink = null; openLink(it) }
-            if (pendingTalk) { pendingTalk = false; talkWhenReady() }
+            pendingPage?.let { pendingPage = null; goTo(it) }
         }
     }
 
-    fun talkWhenReady() {
-        if (pageReady) call("_talk") else pendingTalk = true
+    /** "_talk" or "_neural": opened from a widget. */
+    fun goTo(page: String) {
+        if (pageReady) call(page) else pendingPage = page
     }
+
+    // ------------------------------------------------------------------ shared with the widgets
+
+    @JavascriptInterface
+    fun getNeural(): String = Widgets.store(activity).getString("neural", "{}") ?: "{}"
+
+    /** The graph's look was changed here: keep it, and remember that the PC hasn't got it yet. */
+    @JavascriptInterface
+    fun saveNeural(look: String) = Widgets.keepNeural(activity, look, pending = true)
+
+    @JavascriptInterface
+    fun keepNeural(look: String) = Widgets.keepNeural(activity, look, pending = false)
+
+    @JavascriptInterface
+    fun neuralPending(): Boolean = Widgets.store(activity).getBoolean("neuralPending", false)
+
+    @JavascriptInterface
+    fun neuralSent() = Widgets.store(activity).edit().putBoolean("neuralPending", false).apply()
+
+    /** What the phone knows without the PC: the weather, the last reminders and its own battery. */
+    @JavascriptInterface
+    fun phoneInfo(): String = Widgets.phoneInfo(activity)
+
+    @JavascriptInterface
+    fun media(what: String) { if (what == "next" || what == "play") Widgets.phoneMedia(activity, what) }
 
     @JavascriptInterface
     fun version(): String = try {

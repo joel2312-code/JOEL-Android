@@ -64,7 +64,8 @@ class MainActivity : Activity() {
     private fun openLinkFrom(intent: Intent?) {
         if (intent == null) return
         if (0 != intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) return
-        if (intent.action == Widgets.TALK) bridge.talkWhenReady()   // the Talk button on a widget
+        if (intent.action == Widgets.TALK) bridge.goTo("_talk")          // the Talk button on a widget
+        else if (intent.action == Widgets.NEURAL) bridge.goTo("_neural")
         else if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let { bridge.openLink(it) }
     }
 

@@ -7,6 +7,8 @@
     <string name="widget_today_about">The weather and your next reminders. Works when the PC is off</string>
     <string name="widget_controls">JOEL controls</string>
     <string name="widget_controls_about">Play, next, lock the PC, focus mode and talk</string>
+    <string name="widget_neural">JOEL neural activity</string>
+    <string name="widget_neural_about">JOEL\'s neural graph. Change its look in the app; the PC follows</string>
     <string name="widget_pc">JOEL PC status</string>
     <string name="widget_pc_about">Is the PC on? Its CPU and battery</string>
     <string name="widget_panel">JOEL panel</string>
