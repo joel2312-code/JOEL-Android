@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_dark" android:clipToOutline="true" android:orientation="vertical" android:padding="16dp" android:gravity="center_vertical">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView android:id="@+id/w_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="24°" android:textColor="#FFFFFFFF" android:textSize="38sp" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-light" android:includeFontPadding="false" />
+<TextView android:id="@+id/w_cond" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="clear skies" android:textColor="#FFFFFFFF" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="3dp" />
+</LinearLayout>
+<TextView android:id="@+id/w_when" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="NEXT · 18:00" android:textColor="#FFFFFFFF" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="10dp" />
+<TextView android:id="@+id/w_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Call Mum" android:textColor="#FFFFFFFF" android:textSize="15sp" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" />
+<LinearLayout android:id="@+id/w_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView android:id="@+id/w_when2" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="LATER · 20:00" android:textColor="#FFFFFFFF" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="8dp" />
+<TextView android:id="@+id/w_next2" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Water the plants" android:textColor="#FFFFFFFF" android:textSize="15sp" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" />
+</LinearLayout>
+</LinearLayout>

@@ -24,6 +24,27 @@ network that have the key from the QR code, and anything risky still asks for yo
 keeps the key in its private storage (excluded from Android backups) and only sends it to the PC address from the
 QR code.
 
+## Widgets
+
+Hold an empty spot on the home screen, choose **Widgets**, and look for JOEL. There are five, and you can add each
+one as often as you like:
+
+| Widget | What it shows |
+|---|---|
+| **Reactor** | The arc reactor and JOEL's status |
+| **Today** | The weather and your next reminders |
+| **Controls** | Play / pause, next, lock the PC, focus mode and talk |
+| **PC status** | Whether the PC is on, its CPU and battery |
+| **Panel** | All of it together |
+
+Every widget can be resized and has its own settings (hold it, then tap the pencil or settings icon): dark, see-through or light, what
+a tap on the reactor does, and the city for the weather.
+
+**They keep working when the PC is off.** The weather then comes straight from [Open-Meteo](https://open-meteo.com)
+(only your city is sent), reminders are the last ones JOEL sent, the battery is the phone's, and play / next control
+the music on the phone. Locking the PC, focus mode and getting answers from JOEL need the PC. Android refreshes
+widgets about every 30 minutes; tap Today or PC status to refresh them now.
+
 ## Install it on a phone
 
 1. On the phone, download the newest `JOEL-x.y.z.apk` from this repo's **Releases** page.

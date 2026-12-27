@@ -49,5 +49,43 @@
                 <data android:scheme="joel" />
             </intent-filter>
         </activity>
+
+        <!-- Home screen widgets (Widgets.kt) -->
+        <receiver android:name=".ReactorWidget" android:exported="false" android:label="@string/widget_reactor">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_reactor" />
+        </receiver>
+        <receiver android:name=".TodayWidget" android:exported="false" android:label="@string/widget_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
+        </receiver>
+        <receiver android:name=".ControlsWidget" android:exported="false" android:label="@string/widget_controls">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_controls" />
+        </receiver>
+        <receiver android:name=".PcWidget" android:exported="false" android:label="@string/widget_pc">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pc" />
+        </receiver>
+        <receiver android:name=".PanelWidget" android:exported="false" android:label="@string/widget_panel">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_panel" />
+        </receiver>
+        <receiver android:name=".WidgetTap" android:exported="false" />
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Joel" />
     </application>
 </manifest>

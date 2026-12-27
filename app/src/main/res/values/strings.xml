@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">JOEL</string>
+    <string name="widget_reactor">JOEL reactor</string>
+    <string name="widget_reactor_about">Tap JOEL\'s reactor to talk, open the app or wake the PC</string>
+    <string name="widget_today">JOEL today</string>
+    <string name="widget_today_about">The weather and your next reminders. Works when the PC is off</string>
+    <string name="widget_controls">JOEL controls</string>
+    <string name="widget_controls_about">Play, next, lock the PC, focus mode and talk</string>
+    <string name="widget_pc">JOEL PC status</string>
+    <string name="widget_pc_about">Is the PC on? Its CPU and battery</string>
+    <string name="widget_panel">JOEL panel</string>
+    <string name="widget_panel_about">Everything in one widget</string>
 </resources>

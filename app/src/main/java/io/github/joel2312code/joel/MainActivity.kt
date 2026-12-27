@@ -62,9 +62,10 @@ class MainActivity : Activity() {
     /** JOEL's QR code was scanned with the phone's camera (a joel:// link). Reopening the app from the recent-apps
      *  screen delivers the old link again, so that one is skipped. */
     private fun openLinkFrom(intent: Intent?) {
-        if (intent == null || intent.action != Intent.ACTION_VIEW) return
+        if (intent == null) return
         if (0 != intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) return
-        intent.dataString?.let { bridge.openLink(it) }
+        if (intent.action == Widgets.TALK) bridge.talkWhenReady()   // the Talk button on a widget
+        else if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let { bridge.openLink(it) }
     }
 
     /** Draw behind the status and navigation bars; the page pads itself using the sizes we send it. */
