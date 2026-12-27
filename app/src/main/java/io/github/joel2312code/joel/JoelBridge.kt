@@ -67,6 +67,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     private var pendingSpeech: String? = null
     private var utterance = 0
     private var pageReady = false              // both only touched on the main thread
+    private var pendingTalk = false            // a widget asked to talk before the page had loaded
     private var pendingLink: String? = null    // a joel:// link that arrived before the page had loaded
     private val voiceQueue = Executors.newSingleThreadExecutor()   // replies are spoken one after another
     private val speechGeneration = AtomicInteger()                  // bumped by stopSpeaking() to drop queued replies
@@ -88,7 +89,12 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         main.post {
             pageReady = true
             pendingLink?.let { pendingLink = null; openLink(it) }
+            if (pendingTalk) { pendingTalk = false; talkWhenReady() }
         }
+    }
+
+    fun talkWhenReady() {
+        if (pageReady) call("_talk") else pendingTalk = true
     }
 
     @JavascriptInterface
@@ -162,6 +168,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     @JavascriptInterface
     fun forget() {
         prefs.edit().clear().apply()
+        Widgets.forget(activity)
     }
 
     @JavascriptInterface
@@ -220,6 +227,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
             } finally {
                 conn?.disconnect()
             }
+            if (status == 200 && path.startsWith("/api/state")) Widgets.fromApp(activity, text)
             js("window.JOEL && JOEL._done($id,$status,${JSONObject.quote(text)})")
         }
     }
