@@ -1,74 +1,67 @@
 # JOEL for Android
 
-A phone app for [JOEL](https://github.com/joel2312-code/JOEL), the voice assistant that runs on your PC. It connects
-to JOEL over your home Wi-Fi and gives you:
+JOEL is a voice assistant with a galaxy for a face. This is the phone app. It works by itself: you don't need a PC.
+If you also run [JOEL on your PC](https://github.com/joel2312-code/JOEL), you can connect the two.
 
-- **The arc reactor.** It's the same reactor as in the HUD, in your theme colour, and it reacts to JOEL's state:
-  standing by, listening, thinking and speaking. Focus mode dims it to a slow pulse, just like on the PC.
-- **Voice on the phone.** Tap the reactor (or TALK) and speak. The phone hears you, sends it to JOEL, and reads every
-  reply aloud in JOEL's own British male voice (made by JOEL on the PC; if that isn't available, the phone's
-  built-in British male voice is used). The voice ring around the core follows your voice while you talk. Hold the reactor, or tap
-  PC LISTENS, to make JOEL listen through the PC's microphone instead.
-- **Chat:** the whole conversation, typed or spoken, with quick buttons.
-- **Today:** weather, focus mode (25, 50 or 90 minutes), reminders and timers with live countdowns.
-- **Habits:** streak rings. Tap one to log it for today.
-- **App dock:** one tap opens YouTube, Twitch, Spotify, Netflix and more on your PC. Tap **EDIT** on the Remote
-  screen to add, remove or reorder apps, or add your own (any app on the PC or a website, or anything you'd say
-  to JOEL). The dock is saved on the phone.
-- **Neural:** the neural activity graph from the HUD, with all its settings, shared with the PC and the Neural widget.
-- **Remote:** media keys, lock, screenshot, briefing, stop talking, mini HUD, desk clock, and the PC's microphone,
-  voice and camera switches.
+<p>
+<img src="docs/home.png" width="24%" alt="Home: the galaxy, the last answer and the ask box">
+<img src="docs/menu.png" width="24%" alt="The menu with all eight pages">
+<img src="docs/today.png" width="24%" alt="Today: weather, reminders and habits">
+<img src="docs/look.png" width="24%" alt="Look: three shapes and thirteen colours">
+</p>
 
-It talks to JOEL's phone companion (`companion.py`, the same one the phone web page uses), so **nothing needs
-installing on the PC** beyond JOEL itself, and the same safety rules apply. The PC only answers devices on your own
-network that have the key from the QR code, and anything risky still asks for your approval on the PC. The app
-keeps the key in its private storage (excluded from Android backups) and only sends it to the PC address from the
-QR code.
+## What it does
+
+- **Talk or type.** Tap the galaxy and speak, or type below it. JOEL answers out loud in a British voice.
+- **Your choice of AI.** Add a key from any of 20 companies (Google Gemini and Groq have free ones), or your own server.
+  With more than one key, he moves on to the next when one runs out.
+- **He tells you when it's done.** Leave the app while he works and the answer comes as a notification. So do timers,
+  reminders, the end of a focus session, habits still open in the evening and, if you connect one, your PC's reminders.
+- **Useful without a key too.** Timers, reminders, notes, habits, weather, sums, the torch, music and opening apps all
+  work without any AI.
+- **Today:** the weather hour by hour, what's next, your habits and a focus timer.
+- **Calendar:** what's in your phone's calendar. JOEL only reads it; new events open in your calendar app for you to save.
+- **Notes:** notes, a diary, and the things you asked him to remember.
+- **Habits** with streaks.
+- **Look:** three shapes (Galaxy, Orbit, Classic) and thirteen colours, the same as on the PC.
+
+He can also get a call, a text, an email or directions ready. He never sends or calls by himself: you tap the last button.
+
+## Connect it to JOEL on your PC (optional)
+
+On the PC, open JOEL and click **More**, then **Phone**. On the phone, open **My PC** and tap **Scan the code**. Both need to be
+on the same Wi-Fi. Then the phone can open apps on the PC, control its music, lock it, take a screenshot and switch
+JOEL's microphone, voice and camera. Say "on my PC" and the phone passes it on. You can also let the PC answer all your questions;
+when it's off, the phone answers by itself.
+
+If the phone has no Google Play services, paste the address under the QR code instead. If the PC gets a new address, the
+app finds it again. It asks you to scan again when the PC makes a new key (every 30 days, or on another network).
+
+## Your things stay yours
+
+- Chats, notes, habits, reminders and the diary are kept on the phone and left out of Android backups. Removing the app
+  removes them.
+- AI keys are encrypted with Android's Keystore. Each one is only ever sent to the company it belongs to.
+- What you ask, with the recent chat, what he remembers about you and anything he looks up for you (such as your calendar or notes), goes to the AI
+  you chose. Its own privacy rules apply.
+- The weather comes from [Open-Meteo](https://open-meteo.com) (only your city is sent), facts from Wikipedia and headlines
+  from the BBC, all without an account.
+- The PC only answers phones on your own network that have the key from its QR code.
 
 ## Widgets
 
-Hold an empty spot on the home screen, choose **Widgets**, and look for JOEL. There are six, and you can add each
-one as often as you like:
-
-| Widget | What it shows |
-|---|---|
-| **Reactor** | The arc reactor and JOEL's status |
-| **Today** | The weather and your next reminders |
-| **Controls** | Play / pause, next, lock the PC, focus mode and talk |
-| **PC status** | Whether the PC is on, its CPU and battery |
-| **Neural** | JOEL's neural graph: the parts of JOEL used lately glow, and sparks run to them |
-| **Panel** | All of it together |
-
-Every widget can be resized and has its own settings (hold it, then tap the pencil or settings icon): dark, see-through or light, what
-a tap on the reactor does, and the city for the weather.
-
-The reactor's rings turn (Android 12 and newer) and the neural graph sparks; you can switch that off in the widget's settings.
-
-**The neural graph has one look everywhere.** Change its layout, colours, nodes and more on the app's **Neural** screen:
-the widget and JOEL's HUD on the PC follow, and changes in the HUD come back to the phone. If the PC is off, it gets
-your changes the next time the app reaches it. (The PC needs a JOEL version that knows about this.)
-
-**They keep working when the PC is off.** The weather then comes straight from [Open-Meteo](https://open-meteo.com)
-(only your city is sent), reminders are the last ones JOEL sent, the battery is the phone's, and play / next control
-the music on the phone. Focus switches the phone's own Do Not Disturb (Android asks you to allow that once). In the app,
-JOEL can still tell you the weather, time, date, reminders and battery. Locking the PC and everything else needs the PC. Android refreshes
-widgets about every 30 minutes; tap Today or PC status to refresh them now.
+Hold an empty spot on the home screen, choose **Widgets**, and look for JOEL: **Galaxy**, **Today**, **Controls**,
+**PC status** and **Panel** (all of it together). They take the colour and shape you chose in the app. Hold one and tap its
+settings icon to make it dark, see-through or light. Only PC status and the lock button need a PC.
 
 ## Install it on a phone
 
 1. On the phone, download the newest `JOEL-x.y.z.apk` from this repo's **Releases** page.
 2. Tap it. Android asks you to allow **Install unknown apps** for your browser. Allow it, then tap **Install**.
    (Play Protect may warn you that it doesn't know the app. Tap **More details › Install anyway**.)
-3. Start JOEL on your PC and click **Show QR** in the HUD.
-4. Open JOEL on the phone, tap **Scan QR code** and point it at the screen. On many phones the normal camera works
-   too: the code is a `joel://` link, so it opens this app and never a web page. If the phone has no Google Play
-   services, paste the address under the QR code instead.
+3. Open JOEL and add an AI key, or tap **Look around first**.
 
-The phone has to be on the same Wi-Fi as the PC. After you've paired once, JOEL turns phone access on by itself
-whenever he starts on that network, so the app just connects (`COMPANION_AUTOSTART` in JOEL's config.py). If the
-PC gets a new address on your Wi-Fi, the app finds it again by itself. On a different network, click **Show QR**.
-You only need to scan again when the app tells you the key changed. That happens every 30 days, or when you
-show the QR code on a different network.
+It needs Android 8.0 or newer. It asks for the microphone, notifications and the calendar only when you first use them.
 
 ## Build it yourself
 
@@ -119,13 +112,17 @@ own key, every GitHub build gets a new throwaway key, and people would have to u
 
 | File | What it does |
 |---|---|
-| `app/src/main/assets/index.html` | The whole interface: the reactor (same drawing code as JOEL's `hud_web/index.html`), chat, today, habits, remote, pairing and settings. Edit it like any web page. |
-| `app/src/main/java/.../MainActivity.kt` | One full-screen WebView that shows the page, draws behind the system bars, and handles the back button. |
-| `app/src/main/java/.../JoelBridge.kt` | What the page can ask the phone to do: talk to the PC (always with the key, only to the paired address), scan the QR code, use the microphone and speech recognition, speak, and vibrate. |
-| `app/src/main/res/` | App icon (JOEL's ring-and-dot logo), theme, and the network setting that allows plain HTTP to the PC on your home network. |
+| `app/src/main/assets/app.js`, `app.css` | The screens |
+| `app/src/main/assets/brain.js` | How JOEL thinks on the phone: the AIs, what he can do, reminders, notes, habits |
+| `app/src/main/assets/pc.js` | The optional connection to a PC |
+| `app/src/main/assets/galaxy.js` | The galaxy, drawn with the same shader as on the PC |
+| `app/src/main/java/.../PhoneTools.kt` | What the phone does for him: AI keys, other apps, calendar, torch |
+| `app/src/main/java/.../Alarms.kt` | Reminders, timers and the evening word about habits, with the app closed |
+| `app/src/main/java/.../Answers.kt` | Finishes an answer after you leave the app, and tells you when it's there |
+| `app/src/main/java/.../JoelBridge.kt` | Microphone, voice, and talking to the PC |
+| `app/src/main/java/.../Widgets.kt` | The home screen widgets |
 
-The app needs Android 8.0 or newer. It asks for the microphone only the first time you tap TALK. The QR scanner
-is Google's, so the app never needs camera permission.
+`node --test tests/brain.test.js` checks his brain without a phone.
 
 ## License
 

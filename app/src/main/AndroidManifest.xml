@@ -1,21 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Talk to JOEL on your PC over your home Wi-Fi -->
+    <!-- Ask the AI you have a key for, get the weather and, if you connect one, talk to JOEL on your PC -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Only used while you hold the TALK button; asked for the first time you tap it -->
+    <!-- Only used while JOEL listens; asked for the first time you tap the microphone -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Only if you allow it: the focus button switches the phone's Do Not Disturb while the PC is off -->
+    <!-- Only if you allow it: the focus button switches the phone's Do Not Disturb -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Reminders and timers that ring on time, also after the phone restarts -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- Finish an answer when you leave the app while JOEL is working on it -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Only if you allow it: show your calendar. JOEL can't change it -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
-    <!-- Android 11+: let the app find the phone's speech recognition and text-to-speech services -->
+    <!-- Android 11+: let JOEL find the phone's speech recognition and voices, and the apps he can open -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 
@@ -52,6 +65,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Finishes an answer after you leave the app, for three minutes at most (Answers.kt) -->
+        <service android:name=".AnswerService" android:exported="false" android:foregroundServiceType="shortService" />
+
+        <!-- Reminders and timers (Alarms.kt) -->
+        <receiver android:name=".AlarmReceiver" android:exported="false" />
+        <receiver android:name=".BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+
         <!-- Home screen widgets (Widgets.kt) -->
         <receiver android:name=".ReactorWidget" android:exported="false" android:label="@string/widget_reactor">
             <intent-filter>
@@ -76,12 +102,6 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pc" />
-        </receiver>
-        <receiver android:name=".NeuralWidget" android:exported="false" android:label="@string/widget_neural">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_neural" />
         </receiver>
         <receiver android:name=".PanelWidget" android:exported="false" android:label="@string/widget_panel">
             <intent-filter>

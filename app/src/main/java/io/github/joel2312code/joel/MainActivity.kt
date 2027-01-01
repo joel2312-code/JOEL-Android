@@ -16,8 +16,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 
 /**
- * JOEL for Android: one full-screen WebView showing the bundled page (assets/index.html), which draws the arc
- * reactor and the companion screens. Everything that needs the phone itself (talking to the PC, the QR scanner,
+ * JOEL for Android: one full-screen WebView showing the bundled page (assets/index.html), which draws the
+ * galaxy and every screen. Everything that needs the phone itself (talking to the PC, the QR scanner,
  * the microphone, the phone's voice, vibration) goes through [JoelBridge].
  */
 class MainActivity : Activity() {
@@ -31,7 +31,7 @@ class MainActivity : Activity() {
 
         if (0 != applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) WebView.setWebContentsDebuggingEnabled(true)
         web = WebView(this)
-        web.setBackgroundColor(Color.parseColor("#0b0a17"))
+        web.setBackgroundColor(Color.parseColor("#0a0708"))
         web.overScrollMode = View.OVER_SCROLL_NEVER
         web.settings.apply {
             javaScriptEnabled = true
@@ -65,7 +65,6 @@ class MainActivity : Activity() {
         if (intent == null) return
         if (0 != intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) return
         if (intent.action == Widgets.TALK) bridge.goTo("_talk")          // the Talk button on a widget
-        else if (intent.action == Widgets.NEURAL) bridge.goTo("_neural")
         else if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let { bridge.openLink(it) }
     }
 
@@ -107,19 +106,21 @@ class MainActivity : Activity() {
     @Deprecated("Still the simplest way to hear the back button on every Android version")
     override fun onBackPressed() {
         web.evaluateJavascript("window.JOEL && JOEL.back()") { handled ->
-            if (handled != "true") finish()
+            if (handled != "true") { if (Answers.busy) moveTaskToBack(true) else finish() }
         }
     }
 
     override fun onPause() {
         bridge.js("window.JOEL && JOEL.paused(true)")
         bridge.onPause()
+        Answers.left(this)
         web.onPause()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        Answers.back(this)
         web.onResume()
         bridge.js("window.JOEL && JOEL.paused(false)")
     }
@@ -128,7 +129,7 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == JoelBridge.MIC_REQUEST) {
             bridge.onMicPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
-        }
+        } else bridge.onPermission(requestCode, grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
     }
 
     override fun onDestroy() {
