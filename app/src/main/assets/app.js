@@ -39,7 +39,7 @@ function draw() {
   const setup = page === "setup", home = page === "home", b = document.body.classList; Galaxy.words = !home && !menu; b.toggle("menu", menu); b.toggle("paged", !home && !menu && !setup); b.toggle("noask", !(menu || ASKS.includes(page)) || !!sub); b.toggle("scrolled", $("page").scrollTop > 60);
   $("home").hidden = !home || menu; $("page").hidden = home || menu; $("menu").hidden = !menu; $("menuBtn").hidden = setup; $("menuBtn").innerHTML = menu ? ic("x") + "Close" : ic("menu") + "Menu"; $("t").placeholder = `Ask ${name()} anything`;
   if (menu) drawMenu(); else if (!home) { const at = $("page").scrollTop; $("body").innerHTML = VIEW[page](); $("page").scrollTop = at; if (page === "look") pictures(); }
-  place(); drawStatus(); drawSaid();
+  place(); drawStatus(); drawSaid(); tick();
 }
 /** Redraw without taking away what is being typed. */
 function refresh() { const f = document.activeElement; if (f && $("body").contains(f) && /INPUT|TEXTAREA/.test(f.tagName)) return drawStatus(); if (!$("sheet").hidden) return drawStatus(); draw(); }
