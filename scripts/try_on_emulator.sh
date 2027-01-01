@@ -9,10 +9,10 @@ adb install -g "$apk"
 adb shell am start -W -n "$app/.MainActivity"; sleep 12; shot 1-first-start
 tap() { adb shell input tap "$1" "$2"; sleep 3; }   # places on a Pixel 6 screen (1080 x 2400); the page never stands still, so Android can't look words up
 tap 540 1777; shot 2-home
-tap 400 2226; adb shell input text "timer%s25%sseconds"; adb shell input keyevent 66; sleep 4; shot 3-timer
+tap 400 2226; for part in timer%s 40%s seconds; do adb shell input text "$part"; sleep 4; done; shot 3-typing; adb shell input keyevent 66; sleep 4; shot 3-timer
 adb shell dumpsys alarm | grep -q "$app" || { echo "no alarm was set"; exit 1; }
 tap 916 202; shot 4-menu; tap 250 404; shot 5-today
-adb shell input keyevent 3; sleep 28
+adb shell input keyevent 3; sleep 40
 adb shell dumpsys notification --noredact | grep -q "Time's up" && echo "ok: the timer rang in the background" || { echo "the timer didn't ring"; shot no-ring; exit 1; }
 adb shell cmd statusbar expand-notifications; sleep 3; shot 6-notification; adb shell cmd statusbar collapse
 if adb root >/dev/null 2>&1; then sleep 4; adb wait-for-device; adb shell am start -n "$app/.WidgetConfigActivity" --ei appWidgetId 1; sleep 5; shot 7-widget; fi
