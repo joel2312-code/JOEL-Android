@@ -45,3 +45,10 @@ test("moves on when a key runs out, explains a bad one", async () => {
   have = ["gemini"]; replies = [[401, "{}"]]; assert.match((await B.ask("tell me a joke")).text, /didn't accept the key/);
 });
 test("a PC command needs a connected PC", async () => { assert.match(await B.TOOLS.ask_pc[3]({ command: "x" }), /isn't connected/); let got; B.setPc(async c => (got = c, true)); await B.TOOLS.ask_pc[3]({ command: "lock" }); assert.equal(got, "lock"); });
+test("what rings", () => {
+  const day = 864e5, soon = Date.now() + 3600e3; B.habits.add("Read"); B.habits.add("Stretch"); let h = alarms.find(a => a.kind === "habits"); at(h.due, 20); assert.ok(h.due > Date.now() && h.due < Date.now() + day + 36e5); assert.equal(h.text, "Read, Stretch");
+  B.habits.log("Read"); h = alarms.find(a => a.kind === "habits"); if (new Date(h.due).getDate() === new Date().getDate()) assert.equal(h.text, "Stretch");
+  B.habits.log("Stretch"); h = alarms.find(a => a.kind === "habits"); assert.notEqual(new Date(h.due).getDate(), new Date().getDate());
+  B.store.set("pcReminders", [{ id: "7", text: "Report", due: soon }, { id: "8", text: "Old", due: 5 }]); assert.deepEqual(alarms.filter(a => a.kind === "pc"), [{ id: "pc-7", text: "Report", due: soon, kind: "pc" }]);
+  B.store.set("tell", { habits: false, pc: false }); assert.deepEqual(alarms, []);
+});

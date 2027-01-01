@@ -33,7 +33,7 @@ const NOT_CHAT = /whisper|tts|embed|guard|moderation|image|audio|realtime|transc
 let N, hooks = { changed() {}, request: null };
 const store = {
   get(k, d) { try { const v = root.localStorage.getItem("joel.data." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { root.localStorage.setItem("joel.data." + k, JSON.stringify(v)); hooks.changed(k); },
+  set(k, v) { root.localStorage.setItem("joel.data." + k, JSON.stringify(v)); if (k === "reminders" || k === "habits" || k === "pcReminders" || k === "tell") alarms(); hooks.changed(k); },
 };
 const DAY = 864e5, now = () => Date.now(), newId = () => now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -55,7 +55,7 @@ function span(s) {
 const reminders = {
   all: () => store.get("reminders", []),
   coming: () => reminders.all().filter(r => r.due > now()).sort((a, b) => a.due - b.due),
-  save(list) { store.set("reminders", list.filter(r => r.due > now() - DAY)); N.setAlarms(JSON.stringify(reminders.coming())); },
+  save(list) { store.set("reminders", list.filter(r => r.due > now() - DAY)); },
   add(text, due, kind = "reminder") { const r = { id: newId(), text: String(text).slice(0, 200), due: Math.round(due), kind }; reminders.save(reminders.all().concat(r)); return r; },
   cancel(what) {   // by its id or by (part of) its words
     const coming = reminders.coming(), q = String(what || "").trim().toLowerCase();
@@ -63,6 +63,18 @@ const reminders = {
     if (!hit) return null; reminders.save(reminders.all().filter(r => r.id !== hit.id)); return hit;
   },
 };
+// what should ring: reminders and timers, the PC's reminders, and one evening word about habits that are still open
+const tells = () => Object.assign({ answers: true, habits: true, pc: true }, store.get("tell", {}));
+function alarms() {
+  const on = tells(), list = reminders.coming(), all = habits.raw();
+  if (on.pc) for (const r of store.get("pcReminders", [])) if (r.due > now()) list.push({ id: "pc-" + r.id, text: r.text, due: r.due, kind: "pc" });
+  if (on.habits && all.length) {
+    const eight = new Date(); eight.setHours(20, 0, 0, 0); let open = all.filter(h => !h.days.includes(dayKey()));
+    if (!open.length || +eight <= now()) { eight.setDate(eight.getDate() + 1); open = all; }   // nothing is done tomorrow yet; ticking one off updates this
+    list.push({ id: "habits", text: open.map(h => h.name).join(", ").slice(0, 200), due: +eight, kind: "habits" });
+  }
+  N.setAlarms(JSON.stringify(list));
+}
 const notes = {
   all: () => store.get("notes", []),
   add(text) { const n = { id: newId(), text: String(text).slice(0, 20000), at: now() }; store.set("notes", [n].concat(notes.all())); return n; },
@@ -328,6 +340,6 @@ async function ask(text) {
   const fast = await quick(text), out = fast === null ? await think(text) : { text: fast }; chat.add("joel", out.text); return out;
 }
 
-root.Brain = { PROVIDERS, store, settings, setSetting, reminders, notes, habits, diary, facts, chat, ask, quick, think, timeIn, lengthIn, sum, weather, calendar, models, modelFor, check, brains, keys, open, phone, answered, clock, when, span, dayKey, homeCity, TOOLS, same,
+root.Brain = { PROVIDERS, store, settings, setSetting, reminders, alarms, tells, notes, habits, diary, facts, chat, ask, quick, think, timeIn, lengthIn, sum, weather, calendar, models, modelFor, check, brains, keys, open, phone, answered, clock, when, span, dayKey, homeCity, TOOLS, same,
   start(nativeBridge, h) { N = nativeBridge; hooks = Object.assign(hooks, h); }, setPc(f) { hooks.pc = f; } };
 })(typeof window === "undefined" ? globalThis : window);

@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 /**
  * Reminders and timers that ring even when the app is closed or the phone was restarted. The page sends the whole
- * list each time it changes ([{id, text, due (ms), kind "reminder" | "timer" | "focus"}]); it's kept here so it can be set
+ * list each time it changes ([{id, text, due (ms), kind "reminder" | "timer" | "focus" | "pc" | "habits"}]); it's kept here so it can be set
  * again after a restart, and the widgets read it too.
  */
 object Alarms {
@@ -39,7 +39,7 @@ object Alarms {
         Intent(context, AlarmReceiver::class.java).setData(Uri.fromParts("joel-alarm", id, null)).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(context, 0,
+    fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(context, 0,
         Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
@@ -63,7 +63,7 @@ object Alarms {
             when {
                 !exact -> alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, ring)
                 // Android lets a sleeping phone ring an ordinary alarm only every few minutes, which is too coarse for a timer
-                one.optString("kind") != "reminder" -> alarms.setAlarmClock(AlarmManager.AlarmClockInfo(due, openApp(context)), ring)
+                one.optString("kind") in listOf("timer", "focus") -> alarms.setAlarmClock(AlarmManager.AlarmClockInfo(due, openApp(context)), ring)
                 else -> alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, ring)
             }
         }
@@ -75,7 +75,7 @@ object Alarms {
         val now = System.currentTimeMillis()
         val (missed, coming) = list(context).partition { it.optLong("due") <= now }
         save(context, coming)
-        missed.filter { it.optLong("due") > now - LATE }.forEach { show(context, it) }
+        missed.filter { it.optLong("due") > now - if (it.optString("kind") == "habits") LATE / 8 else LATE }.forEach { show(context, it) }
         setAll(context)
     }
 
@@ -94,13 +94,15 @@ object Alarms {
     }
 
     private fun show(context: Context, one: JSONObject) {
-        val focus = one.optString("kind") == "focus"
-        val timer = focus || one.optString("kind") == "timer"
+        val kind = one.optString("kind")
+        val focus = kind == "focus"
+        val timer = focus || kind == "timer"
         if (focus) Widgets.setQuiet(context, false)
         if (!canNotify(context)) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = if (timer) "timers" else "reminders"
-        manager.createNotificationChannel(NotificationChannel(channel, if (timer) "Timers" else "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
+        val channel = if (timer) "timers" else if (kind == "habits") "habits" else "reminders"
+        manager.createNotificationChannel(NotificationChannel(channel, if (timer) "Timers" else if (kind == "habits") "Habits" else "Reminders",
+            if (kind == "habits") NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH).apply {
             enableVibration(true)
             if (timer) setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
@@ -109,8 +111,8 @@ object Alarms {
         manager.notify(one.optString("id"), 1, Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(Widgets.accent(context))
-            .setContentTitle(if (timer) "Time's up" else text)
-            .setContentText(if (focus) "Focus is done. Take a break." else if (timer) (if (text == "Timer") "Your timer is done" else text) else "Reminder from JOEL")
+            .setContentTitle(if (timer) "Time's up" else if (kind == "habits") "Habits still open today" else text)
+            .setContentText(if (focus) "Focus is done. Take a break." else if (timer) (if (text == "Timer") "Your timer is done" else text) else if (kind == "habits") text else if (kind == "pc") "Reminder from your PC" else "Reminder from JOEL")
             .setCategory(if (timer) Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
             .setWhen(one.optLong("due")).setShowWhen(true)
             .setContentIntent(openApp(context)).setAutoCancel(true).build())

@@ -41,6 +41,7 @@ import kotlin.math.roundToInt
  *   see which companies have one, but can't read one back.
  * - ai(): asks the AI. The address comes from the list here, so a key is only ever sent to the company it belongs to.
  * - web(): the few public, key-free sites JOEL reads (weather, Wikipedia, news headlines).
+ * - busy(), tell(): keeps working when you leave the app, and a notification when the answer is there (Answers.kt).
  * - setAlarms(): reminders and timers that ring when the app is closed (Alarms.kt).
  * - open(): other apps, the map, the dialler, a message... It only ever opens them: the person taps call or send.
  * - calendar(), torch(), volume(), quiet(), bars(): the phone itself.
@@ -203,6 +204,13 @@ open class PhoneTools(private val activity: MainActivity, private val js: (Strin
         Alarms.replace(activity, list)
         Widgets.background { Widgets.showAll(activity) }
     }
+
+    /** He's working on something that should go on when the app is left. */
+    @JavascriptInterface
+    fun busy(on: Boolean) = Answers.working(activity, on)
+
+    @JavascriptInterface
+    fun tell(title: String, text: String) = Answers.show(activity, title, text)
 
     /** "" when reminders can ring, "notify" when notifications are off, "exact" when Android may ring them late. */
     @JavascriptInterface

@@ -15,6 +15,8 @@ If you also run [JOEL on your PC](https://github.com/joel2312-code/JOEL), you ca
 - **Talk or type.** Tap the galaxy and speak, or type below it. JOEL answers out loud in a British voice.
 - **Your choice of AI.** Add a key from any of 20 companies (Google Gemini and Groq have free ones), or your own server.
   With more than one key, he moves on to the next when one runs out.
+- **He tells you when it's done.** Leave the app while he works and the answer comes as a notification. So do timers,
+  reminders, the end of a focus session, habits still open in the evening and, if you connect one, your PC's reminders.
 - **Useful without a key too.** Timers, reminders, notes, habits, weather, sums, the torch, music and opening apps all
   work without any AI.
 - **Today:** the weather hour by hour, what's next, your habits and a focus timer.
@@ -115,7 +117,8 @@ own key, every GitHub build gets a new throwaway key, and people would have to u
 | `app/src/main/assets/pc.js` | The optional connection to a PC |
 | `app/src/main/assets/galaxy.js` | The galaxy, drawn with the same shader as on the PC |
 | `app/src/main/java/.../PhoneTools.kt` | What the phone does for him: AI keys, other apps, calendar, torch |
-| `app/src/main/java/.../Alarms.kt` | Reminders and timers that ring with the app closed |
+| `app/src/main/java/.../Alarms.kt` | Reminders, timers and the evening word about habits, with the app closed |
+| `app/src/main/java/.../Answers.kt` | Finishes an answer after you leave the app, and tells you when it's there |
 | `app/src/main/java/.../JoelBridge.kt` | Microphone, voice, and talking to the PC |
 | `app/src/main/java/.../Widgets.kt` | The home screen widgets |
 

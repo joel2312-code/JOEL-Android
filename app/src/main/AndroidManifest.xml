@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- Finish an answer when you leave the app while JOEL is working on it -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Only if you allow it: show your calendar. JOEL can't change it -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
@@ -62,6 +64,9 @@
                 <data android:scheme="joel" />
             </intent-filter>
         </activity>
+
+        <!-- Finishes an answer after you leave the app, for three minutes at most (Answers.kt) -->
+        <service android:name=".AnswerService" android:exported="false" android:foregroundServiceType="shortService" />
 
         <!-- Reminders and timers (Alarms.kt) -->
         <receiver android:name=".AlarmReceiver" android:exported="false" />

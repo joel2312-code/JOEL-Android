@@ -435,7 +435,7 @@ object Widgets {
     private fun coming(context: Context, state: JSONObject): List<JSONObject> {
         val all = state.optJSONArray("reminders") ?: JSONArray()
         val now = System.currentTimeMillis() / 1000.0
-        val mine = Alarms.list(context).map { JSONObject().put("text", it.optString("text")).put("due", it.optLong("due") / 1000.0) }
+        val mine = Alarms.list(context).filter { it.optString("kind") !in listOf("pc", "habits") }.map { JSONObject().put("text", it.optString("text")).put("due", it.optLong("due") / 1000.0) }
         return (mine + (0 until all.length()).mapNotNull { all.optJSONObject(it) }).filter { it.optDouble("due", 0.0) > now }.sortedBy { it.optDouble("due") }
     }
 

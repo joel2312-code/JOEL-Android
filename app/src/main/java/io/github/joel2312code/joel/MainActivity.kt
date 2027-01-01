@@ -106,19 +106,21 @@ class MainActivity : Activity() {
     @Deprecated("Still the simplest way to hear the back button on every Android version")
     override fun onBackPressed() {
         web.evaluateJavascript("window.JOEL && JOEL.back()") { handled ->
-            if (handled != "true") finish()
+            if (handled != "true") { if (Answers.busy) moveTaskToBack(true) else finish() }
         }
     }
 
     override fun onPause() {
         bridge.js("window.JOEL && JOEL.paused(true)")
         bridge.onPause()
+        Answers.left(this)
         web.onPause()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        Answers.back(this)
         web.onResume()
         bridge.js("window.JOEL && JOEL.paused(false)")
     }
