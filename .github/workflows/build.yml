@@ -22,6 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Check JOEL's brain
+        run: node --test tests/brain.test.js
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

@@ -28,7 +28,6 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.Inet4Address
-import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.URL
 import java.net.URLEncoder
@@ -40,10 +39,11 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Everything the page (assets/index.html) can ask the phone to do. It is exposed to the page as `JoelNative`.
+ * What JOEL needs to work without a PC is in PhoneTools.kt. This file is the voice and the optional connection to a PC.
  *
  * - request(): talks to companion.py on the PC (the same /api/state, /api/command and /api/action the phone
  *   web page uses), always adding the pairing key. Only the PC address saved when pairing is ever contacted.
- * - scan() / pair() / forget(): pairing with the QR code from JOEL's HUD (Show QR).
+ * - scan() / pair() / forget(): pairing with the QR code from JOEL on the PC (Show QR).
  * - openLink(): pairing when the QR code was scanned with the phone's own camera (a joel:// link).
  * - listen(): the phone's speech recognition, so you can talk to JOEL from the phone.
  * - speak(): reads replies in JOEL's own voice, made by JOEL on the PC (/api/voice, the same British male neural
@@ -52,7 +52,8 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * Results go back to the page by calling functions on `window.JOEL`.
  */
-class JoelBridge(private val activity: MainActivity, private val web: WebView) {
+class JoelBridge(private val activity: MainActivity, private val web: WebView) :
+    PhoneTools(activity, { code -> web.post { web.evaluateJavascript(code, null) } }) {
     companion object {
         const val MIC_REQUEST = 7
     }
@@ -69,6 +70,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
     private var pageReady = false              // both only touched on the main thread
     private var pendingPage: String? = null    // where a widget wants to go, if the page hasn't loaded yet
     private var pendingLink: String? = null    // a joel:// link that arrived before the page had loaded
+    @Volatile private var pcVoice = false     // the page knows whether the PC is there to make JOEL's own voice
     private val voiceQueue = Executors.newSingleThreadExecutor()   // replies are spoken one after another
     private val speechGeneration = AtomicInteger()                  // bumped by stopSpeaking() to drop queued replies
     @Volatile private var player: MediaPlayer? = null
@@ -93,30 +95,14 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         }
     }
 
-    /** "_talk" or "_neural": opened from a widget. */
+    /** "_talk": opened from a widget. */
     fun goTo(page: String) {
         if (pageReady) call(page) else pendingPage = page
     }
 
-    // ------------------------------------------------------------------ shared with the widgets
+    // ------------------------------------------------------------------ the phone
 
-    @JavascriptInterface
-    fun getNeural(): String = Widgets.store(activity).getString("neural", "{}") ?: "{}"
-
-    /** The graph's look was changed here: keep it, and remember that the PC hasn't got it yet. */
-    @JavascriptInterface
-    fun saveNeural(look: String) = Widgets.keepNeural(activity, look, pending = true)
-
-    @JavascriptInterface
-    fun keepNeural(look: String) = Widgets.keepNeural(activity, look, pending = false)
-
-    @JavascriptInterface
-    fun neuralPending(): Boolean = Widgets.store(activity).getBoolean("neuralPending", false)
-
-    @JavascriptInterface
-    fun neuralSent() = Widgets.store(activity).edit().putBoolean("neuralPending", false).apply()
-
-    /** What the phone knows without the PC: the weather, the last reminders and its own battery. */
+    /** What the phone knows without the PC: the weather, its city and its own battery. */
     @JavascriptInterface
     fun phoneInfo(): String = Widgets.phoneInfo(activity)
 
@@ -152,11 +138,11 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
             ?: return "That isn't a link."
         // the QR code says joel:// (so the camera opens this app, not a browser); the address itself is plain HTTP
         val scheme = if (uri.scheme == "joel") "http" else uri.scheme
-        if (scheme != "http" && scheme != "https") return "That isn't JOEL's link. Use the QR code or address from JOEL's HUD (Show QR)."
+        if (scheme != "http" && scheme != "https") return "That isn't JOEL's link. Use the QR code or address from JOEL on the PC (Show QR)."
         val host = uri.host
         if (host.isNullOrEmpty()) return "That link has no address in it."
         val code = uri.getQueryParameter("code")
-        if (code.isNullOrEmpty()) return "That link has no key in it. Use the QR code from JOEL's HUD (Show QR)."
+        if (code.isNullOrEmpty()) return "That link has no key in it. Use the QR code from JOEL on the PC (Show QR)."
         val port = if (uri.port > 0) ":${uri.port}" else ""
         val hostPart = if (host.contains(':')) "[$host]" else host   // IPv6
         prefs.edit().putString("base", "$scheme://$hostPart$port").putString("code", code).apply()
@@ -184,11 +170,6 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
             .setPositiveButton("Connect") { _, _ -> call("_linked", pair(link)) }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    private fun isHomeAddress(host: String): Boolean {
-        if (!Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host)) return false   // numbers only, so nothing is looked up
-        return try { InetAddress.getByName(host).isSiteLocalAddress } catch (e: Exception) { false }
     }
 
     @JavascriptInterface
@@ -438,6 +419,9 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
 
     // ------------------------------------------------------------------ JOEL's voice
 
+    @JavascriptInterface
+    fun usePcVoice(on: Boolean) { pcVoice = on }
+
     /** Read a reply aloud: in JOEL's own voice from the PC, or the phone's British male voice if that fails. */
     @JavascriptInterface
     fun speak(text: String) {
@@ -446,7 +430,8 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         voiceQueue.execute {
             if (generation != speechGeneration.get()) return@execute
             js("window.JOEL && JOEL._speaking(true)")
-            val (status, type, audio) = postBytes("/api/voice", JSONObject().put("text", text).toString(), 30000)
+            val (status, type, audio) = if (pcVoice) postBytes("/api/voice", JSONObject().put("text", text).toString(), 30000)
+                else Triple(0, "", ByteArray(0))
             if (generation != speechGeneration.get()) return@execute
             val played = status == 200 && type.startsWith("audio/") && audio.isNotEmpty() && playMp3(audio, generation)
             if (!played && generation == speechGeneration.get()) speakOnPhone(text)
@@ -559,6 +544,7 @@ class JoelBridge(private val activity: MainActivity, private val web: WebView) {
         player?.release()
         player = null
         pool.shutdownNow()
+        closeTools()
         voiceQueue.shutdownNow()
     }
 }
