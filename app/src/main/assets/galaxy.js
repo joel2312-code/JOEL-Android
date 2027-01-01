@@ -174,7 +174,7 @@ function draw(dt) {
   const y = now.y - G.offY, day = G.day, power = (1 - now.dim) * boot, seen = y + now.R * 1.5 > 0 && power > 0.01;
   if (sky.width !== Math.round(W * d) || sky.height !== Math.round(H * d)) { sky.width = Math.round(W * d); sky.height = Math.round(H * d); }
   const x = sky.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
-  if (!day) for (const s of far) { x.globalAlpha = s.a * (1 - now.dim * 0.4); x.fillStyle = s.c === 1 ? `rgb(${G.b})` : "rgb(236,240,255)"; x.fillRect(s.x * W - s.s, s.y * H - s.s, s.s * 2, s.s * 2); }
+  if (!day) for (const s of far) { if (G.words && s.y * H > now.y + now.R - G.offY) continue; x.globalAlpha = s.a; x.fillStyle = s.c === 1 ? `rgb(${G.b})` : "rgb(236,240,255)"; x.beginPath(); x.arc(s.x * W, s.y * H, s.s, 0, 6.3); x.fill(); }
   if (seen && (G.style === 2 || !gpu)) paintStars(x, now.x, y, now.R, now.tilt, now.flat, day, power);
   disc.style.visibility = seen ? "" : "hidden"; if (!seen || !gpu) return;
   const size = now.R * EDGE * 2 * (G.style === 2 ? 1 : 0.86); disc.style.width = disc.style.height = size + "px"; disc.style.transform = `translate(${now.x - size / 2}px,${y - size / 2}px)`; disc.style.opacity = 1 - now.dim;

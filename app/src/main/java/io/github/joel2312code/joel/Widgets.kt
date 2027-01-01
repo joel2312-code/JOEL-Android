@@ -238,8 +238,11 @@ object Widgets {
     private fun phoneFocusAllowed(context: Context) = quiet(context).isNotificationPolicyAccessGranted
     private fun phoneFocusOn(context: Context) = quiet(context).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY
 
+    /** Do Not Disturb for a focus session. It's only switched off again if JOEL switched it on. */
     fun setQuiet(context: Context, on: Boolean): Boolean {
         if (!phoneFocusAllowed(context)) return false
+        if (on == phoneFocusOn(context) || !on && !store(context).getBoolean("quietByJoel", false)) return true
+        store(context).edit().putBoolean("quietByJoel", on).apply()
         quiet(context).setInterruptionFilter(if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL)
         background { showAll(context) }
         return true

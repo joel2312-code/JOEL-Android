@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 /**
  * Reminders and timers that ring even when the app is closed or the phone was restarted. The page sends the whole
- * list each time it changes ([{id, text, due (ms), kind "reminder" | "timer"}]); it's kept here so it can be set
+ * list each time it changes ([{id, text, due (ms), kind "reminder" | "timer" | "focus"}]); it's kept here so it can be set
  * again after a restart, and the widgets read it too.
  */
 object Alarms {
@@ -48,7 +48,9 @@ object Alarms {
         val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         list(context).forEach { alarms.cancel(ring(context, it.optString("id"))) }
         val fresh = try { JSONArray(json) } catch (e: Exception) { return }
-        save(context, (0 until fresh.length()).mapNotNull { fresh.optJSONObject(it) })
+        val coming = (0 until fresh.length()).mapNotNull { fresh.optJSONObject(it) }
+        if (coming.none { it.optString("kind") == "focus" } && list(context).any { it.optString("kind") == "focus" }) Widgets.setQuiet(context, false)
+        save(context, coming)
         setAll(context)
     }
 
@@ -61,7 +63,7 @@ object Alarms {
             when {
                 !exact -> alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, ring)
                 // Android lets a sleeping phone ring an ordinary alarm only every few minutes, which is too coarse for a timer
-                one.optString("kind") == "timer" -> alarms.setAlarmClock(AlarmManager.AlarmClockInfo(due, openApp(context)), ring)
+                one.optString("kind") != "reminder" -> alarms.setAlarmClock(AlarmManager.AlarmClockInfo(due, openApp(context)), ring)
                 else -> alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, ring)
             }
         }
@@ -92,8 +94,10 @@ object Alarms {
     }
 
     private fun show(context: Context, one: JSONObject) {
+        val focus = one.optString("kind") == "focus"
+        val timer = focus || one.optString("kind") == "timer"
+        if (focus) Widgets.setQuiet(context, false)
         if (!canNotify(context)) return
-        val timer = one.optString("kind") == "timer"
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = if (timer) "timers" else "reminders"
         manager.createNotificationChannel(NotificationChannel(channel, if (timer) "Timers" else "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -106,7 +110,7 @@ object Alarms {
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(Widgets.accent(context))
             .setContentTitle(if (timer) "Time's up" else text)
-            .setContentText(if (timer) (if (text == "Timer") "Your timer is done" else text) else "Reminder from JOEL")
+            .setContentText(if (focus) "Focus is done. Take a break." else if (timer) (if (text == "Timer") "Your timer is done" else text) else "Reminder from JOEL")
             .setCategory(if (timer) Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
             .setWhen(one.optLong("due")).setShowWhen(true)
             .setContentIntent(openApp(context)).setAutoCancel(true).build())
