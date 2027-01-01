@@ -41,7 +41,8 @@ setInterval(() => { if (!live && !paused) PC.refresh(); }, 3000);
 async function post(path, body) { const r = await req("POST", path, body); if (r.status !== 200) { problem(r); online(false); return false; } setTimeout(PC.refresh, 300); return true; }
 PC.command = text => post("/api/command", { text }); PC.act = (name, value) => post("/api/action", { name, value });
 PC.pause = p => { paused = p; if (!p && PC.paired()) { tail = null; PC.refresh(); watch(); } };
-PC.start = async () => { fails = 0; tail = null; version = null; live = true; PC.data = null; if (!PC.paired()) return false; const r = await req("GET", "/api/state"); if (r.status === 200) apply(r.text); else { fails = 1; problem(r); } watch(); return PC.on; };
+PC.start = async () => { fails = 0; tail = null; version = null; live = true; PC.data = null; if (!PC.paired()) return false; let r = await req("GET", "/api/state"); if (!r.status) r = await req("GET", "/api/state");   // Wi-Fi that was asleep often misses the first try
+  if (r.status === 200) apply(r.text); else { fails = 1; problem(r); } watch(); return PC.on; };
 /** The PC's own reminders and timers, so the phone can ring them too: [{id, text, due (ms)}]. */
 PC.reminders = () => (PC.data && PC.data.reminders || []).map(r => ({ id: String(r.id || r.due), text: String(r.text || "Timer").slice(0, 200), due: Math.round(r.due * 1000) })).filter(r => r.due > Date.now());
 PC.forget = () => { N.forget(); online(false); PC.data = null; PC.trouble = ""; PC.changed("on"); };
