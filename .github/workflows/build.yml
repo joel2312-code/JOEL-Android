@@ -82,6 +82,7 @@ jobs:
         with:
           path: apk
           merge-multiple: true
+      - run: pip install --quiet pillow
       - name: Start an Android phone
         timeout-minutes: 12
         run: |
@@ -97,6 +98,9 @@ jobs:
       - name: Try JOEL
         timeout-minutes: 8
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" bash scripts/try_on_emulator.sh apk/JOEL-*.apk pictures
+      - name: Small copies in the log
+        if: always()
+        run: for f in pictures/*.png; do echo "PICTURE $f"; python3 -c "import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert('RGB');im.thumbnail((400,900));im.save('s.jpg',quality=55)" "$f"; base64 -w 180 s.jpg; echo "END"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
